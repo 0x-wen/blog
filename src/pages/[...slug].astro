@@ -1,0 +1,257 @@
+---
+import { render } from 'astro:content';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { estimateReadingTime, formatDate, getAllPosts, getPostUrl } from '../lib/posts';
+import { withBase } from '../site.config';
+
+export async function getStaticPaths() {
+  const posts = await getAllPosts();
+  return posts.map((post, idx) => ({
+    params: { slug: post.data.permalink.replace(/^\/+|\/+$/g, '') },
+    props: {
+      post,
+      prevPost: idx < posts.length - 1 ? posts[idx + 1] : null,
+      nextPost: idx > 0 ? posts[idx - 1] : null,
+    },
+  }));
+}
+
+const { post, prevPost, nextPost } = Astro.props;
+const { Content, headings } = await render(post);
+const readMin = estimateReadingTime(post.body);
+const tocHeadings = headings.filter((h) => h.depth >= 2 && h.depth <= 3);
+---
+
+<BaseLayout
+  title={post.data.title}
+  description={post.data.description}
+  type="article"
+>
+  <!-- Reading Progress Bar -->
+  <div
+    id="reading-progress"
+    aria-hidden="true"
+    class="fixed top-0 left-0 z-50 h-[2px] w-0 bg-gradient-to-r from-[var(--accent)] to-[var(--accent-secondary)] transition-[width] duration-75"
+  ></div>
+
+  <div class="mx-auto max-w-5xl lg:grid lg:grid-cols-[minmax(0,1fr)_220px] lg:gap-12">
+    <!-- Main Reading Column -->
+    <article class="min-w-0 max-w-[720px]">
+      <header class="border-b border-[var(--border)] pb-7">
+        <div class="flex flex-wrap items-center gap-2 text-xs text-[var(--ink-muted)]">
+          <a href={withBase('/')} class="hover:text-[var(--accent)]">文章</a>
+          {
+            post.data.categories.map((cat) => (
+              <>
+                <span>/</span>
+                <a
+                  href={withBase(`/categories/${encodeURIComponent(cat)}/`)}
+                  class="hover:text-[var(--accent)]"
+                >
+                  {cat}
+                </a>
+              </>
+            ))
+          }
+        </div>
+
+        <h1 class="mt-4 text-2xl font-bold tracking-tight text-[var(--ink)] sm:text-3xl sm:leading-snug">
+          {post.data.title}
+        </h1>
+
+        <div class="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 font-mono-tabular text-xs text-[var(--ink-muted)]">
+          <time datetime={post.data.date.toISOString()}>
+            发布于 {formatDate(post.data.date)}
+          </time>
+          {
+            post.data.updated && (
+              <time datetime={post.data.updated.toISOString()}>
+                更新于 {formatDate(post.data.updated)}
+              </time>
+            )
+          }
+          <span>·</span>
+          <span>约 {readMin} 分钟阅读</span>
+        </div>
+      </header>
+
+      <!-- Mobile TOC -->
+      {
+        tocHeadings.length > 0 && (
+          <details class="mt-6 rounded-xl border border-[var(--border)] bg-[var(--bg-elevated)] p-4 lg:hidden">
+            <summary class="cursor-pointer text-xs font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
+              目录 ({tocHeadings.length})
+            </summary>
+            <ul class="mt-3 space-y-1.5 border-l border-[var(--border)] pl-3 text-xs">
+              {tocHeadings.map((h) => (
+                <li class:list={[h.depth === 3 && 'pl-3']}>
+                  <a
+                    href={`#${h.slug}`}
+                    class="block py-0.5 text-[var(--ink-secondary)] hover:text-[var(--accent)]"
+                  >
+                    {h.text}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )
+      }
+
+      <div class="prose-editorial mt-8">
+        <Content />
+      </div>
+
+      <!-- Prev / Next Navigation -->
+      <nav
+        aria-label="上下篇文章"
+        class="mt-14 grid gap-4 border-t border-[var(--border)] pt-8 sm:grid-cols-2"
+      >
+        {
+          prevPost ? (
+            <a
+              href={getPostUrl(prevPost)}
+              class="spotlight-card group rounded-xl p-4"
+            >
+              <div class="font-mono-tabular text-[11px] text-[var(--ink-muted)]">← 上一篇</div>
+              <div class="mt-1 truncate text-sm font-medium text-[var(--ink)] group-hover:text-[var(--accent)]">
+                {prevPost.data.title}
+              </div>
+            </a>
+          ) : (
+            <div />
+          )
+        }
+        {
+          nextPost && (
+            <a
+              href={getPostUrl(nextPost)}
+              class="spotlight-card group rounded-xl p-4 text-right"
+            >
+              <div class="font-mono-tabular text-[11px] text-[var(--ink-muted)]">下一篇 →</div>
+              <div class="mt-1 truncate text-sm font-medium text-[var(--ink)] group-hover:text-[var(--accent)]">
+                {nextPost.data.title}
+              </div>
+            </a>
+          )
+        }
+      </nav>
+    </article>
+
+    <!-- Desktop Sticky TOC -->
+    {
+      tocHeadings.length > 0 && (
+        <aside class="hidden lg:block">
+          <div class="sticky top-24">
+            <h2 class="text-[11px] font-semibold tracking-wider text-[var(--ink-muted)] uppercase">
+              本文目录
+            </h2>
+            <ul class="mt-3 space-y-1.5 border-l border-[var(--border)] pl-3 text-xs">
+              {tocHeadings.map((h) => (
+                <li class:list={[h.depth === 3 && 'pl-3']}>
+                  <a
+                    href={`#${h.slug}`}
+                    data-toc-link={h.slug}
+                    class="block py-0.5 leading-snug text-[var(--ink-muted)] transition-colors hover:text-[var(--ink)]"
+                  >
+                    {h.text}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </aside>
+      )
+    }
+  </div>
+
+  <script>
+    function initPostEnhancements() {
+      // Reading progress bar
+      const progressBar = document.getElementById('reading-progress');
+      if (progressBar) {
+        const updateProgress = () => {
+          const doc = document.documentElement;
+          const scrollable = doc.scrollHeight - doc.clientHeight;
+          const pct = scrollable > 0 ? Math.min(100, (window.scrollY / scrollable) * 100) : 0;
+          progressBar.style.width = `${pct}%`;
+        };
+        updateProgress();
+        window.addEventListener('scroll', updateProgress, { passive: true });
+      }
+
+      // Enhance Shiki code blocks with language header & copy button
+      document.querySelectorAll<HTMLPreElement>('pre.astro-code').forEach((pre) => {
+        if (pre.parentElement?.classList.contains('code-wrapper')) return;
+        const lang = pre.getAttribute('data-language') || 'text';
+        const wrapper = document.createElement('div');
+        wrapper.className = 'code-wrapper';
+
+        const header = document.createElement('div');
+        header.className = 'code-header';
+        header.innerHTML = `<span>${lang}</span>`;
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = '复制';
+        btn.className = 'cursor-pointer hover:text-[var(--ink)] transition-colors';
+        btn.addEventListener('click', async () => {
+          await navigator.clipboard.writeText(pre.innerText);
+          btn.textContent = '已复制';
+          setTimeout(() => (btn.textContent = '复制'), 1500);
+        });
+
+        header.appendChild(btn);
+        pre.parentNode?.insertBefore(wrapper, pre);
+        wrapper.appendChild(header);
+        wrapper.appendChild(pre);
+      });
+
+      // Mermaid diagrams
+      const mermaidEls = document.querySelectorAll<HTMLElement>('.mermaid');
+      if (mermaidEls.length > 0) {
+        const sources = Array.from(mermaidEls).map((el) => el.textContent || '');
+        const renderMermaid = async () => {
+          const { default: mermaid } = await import('mermaid');
+          const isDark = document.documentElement.classList.contains('dark');
+          mermaid.initialize({
+            startOnLoad: false,
+            theme: isDark ? 'dark' : 'neutral',
+          });
+          mermaidEls.forEach((el, idx) => {
+            el.removeAttribute('data-processed');
+            el.textContent = sources[idx];
+          });
+          await mermaid.run({ nodes: Array.from(mermaidEls) });
+        };
+        renderMermaid();
+        window.addEventListener('theme-change', renderMermaid);
+      }
+
+      // Active TOC highlight
+      const tocLinks = document.querySelectorAll<HTMLAnchorElement>('[data-toc-link]');
+      if (tocLinks.length > 0) {
+        const headings = Array.from(
+          document.querySelectorAll<HTMLElement>('.prose-editorial h2, .prose-editorial h3')
+        );
+        const observer = new IntersectionObserver(
+          (entries) => {
+            for (const entry of entries) {
+              if (entry.isIntersecting) {
+                tocLinks.forEach((l) => {
+                  const active = l.getAttribute('data-toc-link') === entry.target.id;
+                  l.style.color = active ? 'var(--accent)' : '';
+                  l.style.fontWeight = active ? '500' : '';
+                });
+              }
+            }
+          },
+          { rootMargin: '-80px 0px -70% 0px' }
+        );
+        headings.forEach((h) => observer.observe(h));
+      }
+    }
+
+    document.addEventListener('astro:page-load', initPostEnhancements);
+  </script>
+</BaseLayout>

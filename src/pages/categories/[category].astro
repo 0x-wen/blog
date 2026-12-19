@@ -1,0 +1,39 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import PostRow from '../../components/PostRow.astro';
+import { getAllPosts } from '../../lib/posts';
+import { withBase } from '../../site.config';
+
+export async function getStaticPaths() {
+  const posts = await getAllPosts();
+  const cats = new Set<string>();
+  for (const post of posts) {
+    for (const c of post.data.categories) cats.add(c);
+  }
+  return Array.from(cats).map((category) => ({
+    params: { category },
+    props: {
+      category,
+      posts: posts.filter((p) => p.data.categories.includes(category)),
+    },
+  }));
+}
+
+const { category, posts } = Astro.props;
+---
+
+<BaseLayout title={`分类：${category}`} description={`${category} 分类下的全部文章`}>
+  <header class="border-b border-[var(--border)] pb-6">
+    <a href={withBase('/categories/')} class="text-xs text-[var(--ink-muted)] hover:text-[var(--accent)]">
+      ← 所有分类
+    </a>
+    <h1 class="mt-3 text-2xl font-bold tracking-tight text-[var(--ink)]">{category}</h1>
+    <p class="mt-2 font-mono-tabular text-xs text-[var(--ink-muted)]">
+      共 {posts.length} 篇文章
+    </p>
+  </header>
+
+  <div class="mt-4">
+    {posts.map((post) => <PostRow post={post} showCategory={false} />)}
+  </div>
+</BaseLayout>
