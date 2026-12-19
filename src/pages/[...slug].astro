@@ -2,7 +2,7 @@
 import { render } from 'astro:content';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { estimateReadingTime, formatDate, getAllPosts, getPostUrl } from '../lib/posts';
-import { withBase } from '../site.config';
+import { SITE, withBase } from '../site.config';
 
 export async function getStaticPaths() {
   const posts = await getAllPosts();
@@ -136,6 +136,20 @@ const tocHeadings = headings.filter((h) => h.depth >= 2 && h.depth <= 3);
           )
         }
       </nav>
+
+      {
+        SITE.comments.enabled && SITE.comments.repoId && SITE.comments.categoryId && (
+          <section class="mt-12 border-t border-[var(--border)] pt-10" aria-label="评论区">
+            <div
+              class="giscus"
+              data-repo={SITE.comments.repo}
+              data-repo-id={SITE.comments.repoId}
+              data-category={SITE.comments.category}
+              data-category-id={SITE.comments.categoryId}
+            />
+          </section>
+        )
+      }
     </article>
 
     <!-- Desktop Sticky TOC -->
@@ -226,6 +240,28 @@ const tocHeadings = headings.filter((h) => h.depth >= 2 && h.depth <= 3);
         };
         renderMermaid();
         window.addEventListener('theme-change', renderMermaid);
+      }
+
+      // Giscus comments (when enabled in site.config.ts)
+      const giscusBox = document.querySelector<HTMLElement>('.giscus');
+      if (giscusBox && !giscusBox.querySelector('script')) {
+        const isDark = document.documentElement.classList.contains('dark');
+        const script = document.createElement('script');
+        script.src = 'https://giscus.app/client.js';
+        script.async = true;
+        script.crossOrigin = 'anonymous';
+        script.setAttribute('data-repo', giscusBox.dataset.repo || '');
+        script.setAttribute('data-repo-id', giscusBox.dataset.repoId || '');
+        script.setAttribute('data-category', giscusBox.dataset.category || '');
+        script.setAttribute('data-category-id', giscusBox.dataset.categoryId || '');
+        script.setAttribute('data-mapping', 'pathname');
+        script.setAttribute('data-strict', '0');
+        script.setAttribute('data-reactions-enabled', '1');
+        script.setAttribute('data-emit-metadata', '0');
+        script.setAttribute('data-input-position', 'top');
+        script.setAttribute('data-theme', isDark ? 'dark' : 'light');
+        script.setAttribute('data-lang', 'zh-CN');
+        giscusBox.appendChild(script);
       }
 
       // Active TOC highlight

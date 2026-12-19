@@ -53,9 +53,9 @@ npm run migrate
 
 核对脚本已对比原站点 `blog/search.json` 与新构建产物 `blog-next/dist/`：
 
-- **文章总数**：**37 / 37** 篇全部迁移并通过校验（35 篇来自 `blog-source/source/_posts/`，2 篇从 `blog/` HTML 逆向还原为标准 Markdown），详见 [migration-report.json](file:///Users/jw/AI/blog/blog-next/migration-report.json)。
-- **核心页面**：首页、归档、分类、标签、关于、404、RSS、Sitemap、Search Index 全部生成（共构建 **56** 个静态页面）。
-- **静态资源**：`blog/images/` 下全部图片、SVG 图标、微信二维码及附件（含 `static/proto.zip`）已完整迁移至 `public/images/`，本地资源断链数为 **0**。
+- **文章精简与核对**：原站点共 37 篇（35 篇来自 `blog-source/source/_posts/`，2 篇从 `blog/` 2025-12-15 HTML 还原），后经内容盘点移除了 6 篇零散或过时笔记（`bits-bytes-encoding`、`rlt-practice`、`docker-basics`、`wasmvm-intro`、`learning-roadmap`、`stress-testing-plan`），当前保留 **31 篇**高质量技术文章与连载教程，详见 [migration-report.json](file:///Users/jw/AI/blog/blog-next/migration-report.json)。
+- **核心页面**：首页（含个人介绍、Capabilities、Selected Cases）、教程（`/blog/tutorials/`）、分类（`/blog/categories/`）、归档（`/blog/archives/`）、404、RSS、Sitemap（`/blog/sitemap.xml`）、Search Index。
+- **静态资源**：`blog/images/` 下全部图片、SVG 图标、微信二维码、附件（含 `static/proto.zip`）及原 `bitcoin/btc-address-rules.md` 中的 3 张外链图床图片已全部本地化至 `public/images/`，本地资源断链数为 **0**。
 - **类型与构建**：`astro check` **0 errors / 0 warnings / 0 hints**；`astro build` 正常通过。
 
 ---
@@ -68,8 +68,10 @@ npm run migrate
 
 ---
 
-## 遗留与可选后续项
+## 开启评论系统（Giscus）
 
-1. **评论系统**：原 Keep 主题中 `comment.enable` 为 `false`，本次保持一致未强制开启；如需评论，可在文章页底部接入 Giscus（基于 GitHub Discussions）。
-2. **外链图床检查**：`01-btc地址规则.md` 中有 3 张图片指向外部图床 `https://0x-wen.github.io/picx-images-hosting/...`，建议后续如担心图床稳定性可转存至本地 `public/images/static/`。
-3. **上线切换**：确认效果满意后，可将 `blog-next/` 推送至你的 GitHub 源码仓库 `main` 分支，并在仓库 Settings → Pages 中将 Source 设为 **GitHub Actions** 即可自动发布。
+已在 [site.config.ts](file:///Users/jw/AI/blog/blog-next/src/site.config.ts) 与文章页模板中内置 Giscus 挂载点，默认关闭；只需 3 步即可开启：
+
+1. 打开 `https://github.com/0x-wen/blog/settings`，在 **Features** 中勾选启用 **Discussions**。
+2. 打开 [giscus.app/zh-CN](https://giscus.app/zh-CN)，输入仓库 `0x-wen/blog`，选择分类（如 `Announcements`），复制页面生成的 `data-repo-id` 和 `data-category-id`。
+3. 在 [site.config.ts](file:///Users/jw/AI/blog/blog-next/src/site.config.ts) 的 `comments` 中填入这两个 ID 并把 `enabled` 改为 `true`，推送后即自动生效。

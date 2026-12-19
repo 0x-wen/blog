@@ -16,6 +16,13 @@ export const SITE = {
     { label: '分类', href: '/blog/categories/' },
     { label: '归档', href: '/blog/archives/' },
   ],
+  comments: {
+    enabled: false,
+    repo: '0x-wen/blog',
+    repoId: '',
+    category: 'Announcements',
+    categoryId: '',
+  },
 } as const;
 
 export function withBase(path: string): string {

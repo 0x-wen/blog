@@ -157,7 +157,7 @@ BIP 39 单词表共包含 2048 个单词，按照字母顺序排列。
 
 因为有了协议标准，其他钱包也能重现这种结构，不会导致用户的钱被锁定在完全任意的私钥/公钥树中
 
-![image](https://0x-wen.github.io/picx-images-hosting/20241125/image.1vh80d9mp0m8.jpg)
+![image](/images/static/btc-addr-1.jpg)
 
 HD 钱包树由到第一个地址节点的派生路径表示。
 
@@ -174,7 +174,7 @@ m / purpose' / coin_type' / account' / chain / address_index
 - 0 账户       account 解决不同身份地址管理，比如财务和人事部门 使用不同的Account
 - 0 链           chain  0 是外部地址，对于btc中 1 是内部地址或找零地址
 
-![image](https://0x-wen.github.io/picx-images-hosting/20241125/image.6pgt9wxgtjk0.jpg)
+![image](/images/static/btc-addr-2.jpg)
 
 【扩展私钥无法签署交易，只能使用子地址中对应的私钥】
 
@@ -190,7 +190,7 @@ m / purpose' / coin_type' / account' / chain / address_index
 
 公钥及地址是公开的，私钥这是保密的，私钥推导地址的过程也是单向的，无法通过地址反推到公钥及私钥。
 
-![image](https://0x-wen.github.io/picx-images-hosting/20241125/image.16bjtklrxyqk.jpg)
+![image](/images/static/btc-addr-3.jpg)
 
 ## 4.地址类型
 

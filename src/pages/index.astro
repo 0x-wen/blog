@@ -41,8 +41,8 @@ const capabilities = [
     index: '03',
     badge: 'SYSTEMS · QA',
     title: '安全审计与系统稳定性',
-    desc: '智能合约漏洞审计、复杂网络环境模拟、全链路压测与 CI/CD 自动化体系。',
-    stack: ['Security', 'Go / Python', 'CI/CD'],
+    desc: '智能合约漏洞审计、复杂网络环境模拟与 CI/CD 自动化体系，保障系统高可用与交付质量。',
+    stack: ['Security', 'Automation', 'Reliability'],
   },
 ];
 
@@ -50,30 +50,30 @@ const featuredCases = [
   {
     tag: 'WALLET & CRYPTOGRAPHY',
     title: 'MPC 与多链钱包开发体系',
-    summary: '从 BIP32/39/44 助记词推导到 Schnorr、BLS 与门限秘密共享，完整梳理 Bitcoin / Ethereum / Cosmos 钱包工程实践。',
+    summary: '从 BIP32/39/44 助记词推导到 Schnorr、BLS 与门限秘密共享，完整梳理多链钱包安全与密码学工程实践。',
     href: withBase('/2024/06/25/basics/mpc-wallet-intro/'),
-    stack: ['MPC', 'HD Wallet', 'Go'],
+    stack: ['MPC', 'HD Wallet', 'Cryptography'],
   },
   {
     tag: 'PROTOCOL & ARCHITECTURE',
     title: 'Celestia & Cosmos 节点深度拆解',
-    summary: '系统剖析模块化区块链数据可用性（DA）网络、Bridge/Full/Light 节点协作机制及 Cosmos SDK / WasmVM 架构。',
+    summary: '系统剖析模块化区块链数据可用性（DA）网络、Bridge/Full/Light 节点协作机制及 Cosmos SDK 架构。',
     href: withBase('/2025/02/25/alt-chains/celestia-intro/'),
     stack: ['Celestia', 'Cosmos SDK', 'Mermaid'],
   },
   {
     tag: 'INFRA & RELIABILITY',
-    title: '全链路压测与弱网环境模拟',
-    summary: '结合 Linux tc + netem 内核流量控制与 Redis 队列消费稳定性分析，构建高并发场景下的全链路压测验证方案。',
+    title: '弱网环境模拟与队列稳定性分析',
+    summary: '结合 Linux tc + netem 内核流量控制与 Redis 队列消费稳定性排查，定位并解决网络波动下的积压问题。',
     href: withBase('/2025/06/30/basics/network-environment-analysis/'),
-    stack: ['tc + netem', 'Redis', 'Stress Test'],
+    stack: ['tc + netem', 'Redis', 'Reliability'],
   },
   {
-    tag: 'AI LAB · BUILDING IN PUBLIC',
-    title: 'AI 学习路线与工程实践演进',
-    summary: '从 Web3 基础设施与安全工程出发，面向智能体（Agent）、自动化工作流与独立产品的下一阶段技术演进蓝图。',
-    href: withBase('/2025/12/15/basics/learning-roadmap/'),
-    stack: ['AI Agents', 'Roadmap', 'Ongoing'],
+    tag: 'AI-NATIVE · BUILDING IN PUBLIC',
+    title: 'AI-Native 实践与体系化教程',
+    summary: '从系统工程与安全实战出发，面向 AI Agent 工作流、自动化工具链与独立产品的系统化学习输出。',
+    href: withBase('/tutorials/'),
+    stack: ['AI-Native', 'Agents', 'Tutorials'],
   },
 ];
 ---
@@ -103,7 +103,7 @@ const featuredCases = [
           <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75"></span>
           <span class="relative inline-flex h-2 w-2 rounded-full bg-emerald-400"></span>
         </span>
-        <span>Building in Public · AI &amp; Web3 Systems</span>
+        <span>Building in Public · Evolving to AI-Native</span>
       </div>
 
       <h1 class="font-serif-editorial mt-6 text-3xl font-semibold tracking-tight text-[var(--ink)] sm:text-5xl sm:leading-[1.15]">
@@ -111,8 +111,8 @@ const featuredCases = [
       </h1>
 
       <p class="mt-5 max-w-2xl text-[15px] leading-relaxed text-[var(--ink-secondary)] sm:text-base">
-        我是 <span class="font-medium text-[var(--ink)]">{SITE.author}</span>——时而与 Python 共舞、与 Go 共振，也专注区块链安全审计与 CI/CD 自动化运维；当前正全力投入
-        <span class="font-medium text-[var(--ink)]"> AI 工程化与 Agent 工作流</span> 的学习与实战输出。
+        我是 <span class="font-medium text-[var(--ink)]">{SITE.author}</span>。专注于系统架构、安全审计与自动化工程交付，当前正全力向
+        <span class="font-medium text-[var(--ink)]"> AI-Native</span> 进化——聚焦 Agent 工作流与 AI 产品落地，乐于以开放、务实的心态与伙伴协作共创。
       </p>
 
       <div class="mt-8 flex flex-wrap items-center gap-3">
