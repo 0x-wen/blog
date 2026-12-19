@@ -258,10 +258,18 @@ const tocHeadings = headings.filter((h) => h.depth >= 2 && h.depth <= 3);
         script.setAttribute('data-strict', '0');
         script.setAttribute('data-reactions-enabled', '1');
         script.setAttribute('data-emit-metadata', '0');
-        script.setAttribute('data-input-position', 'top');
+        script.setAttribute('data-input-position', 'bottom');
         script.setAttribute('data-theme', isDark ? 'dark' : 'light');
         script.setAttribute('data-lang', 'zh-CN');
         giscusBox.appendChild(script);
+
+        window.addEventListener('theme-change', (e: any) => {
+          const iframe = document.querySelector<HTMLIFrameElement>('iframe.giscus-frame');
+          iframe?.contentWindow?.postMessage(
+            { giscus: { setConfig: { theme: e?.detail?.isDark ? 'dark' : 'light' } } },
+            'https://giscus.app'
+          );
+        });
       }
 
       // Active TOC highlight

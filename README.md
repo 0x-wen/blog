@@ -68,10 +68,6 @@ npm run migrate
 
 ---
 
-## 开启评论系统（Giscus）
+## 评论系统（Giscus，已启用）
 
-已在 [site.config.ts](file:///Users/jw/AI/blog/blog-next/src/site.config.ts) 与文章页模板中内置 Giscus 挂载点，默认关闭；只需 3 步即可开启：
-
-1. 打开 `https://github.com/0x-wen/blog/settings`，在 **Features** 中勾选启用 **Discussions**。
-2. 打开 [giscus.app/zh-CN](https://giscus.app/zh-CN)，输入仓库 `0x-wen/blog`，选择分类（如 `Announcements`），复制页面生成的 `data-repo-id` 和 `data-category-id`。
-3. 在 [site.config.ts](file:///Users/jw/AI/blog/blog-next/src/site.config.ts) 的 `comments` 中填入这两个 ID 并把 `enabled` 改为 `true`，推送后即自动生效。
+已在 [site.config.ts](file:///Users/jw/AI/blog/blog-next/src/site.config.ts) 与文章页模板中启用 Giscus 评论系统（绑定 `0x-wen/blog` 的 `Announcements` Discussion 分类），并支持随页面深浅色模式自动切换主题。如需关闭，只需在 `site.config.ts` 中将 `comments.enabled` 设为 `false`。

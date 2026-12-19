@@ -17,11 +17,11 @@ export const SITE = {
     { label: '归档', href: '/blog/archives/' },
   ],
   comments: {
-    enabled: false,
+    enabled: true,
     repo: '0x-wen/blog',
-    repoId: '',
+    repoId: 'R_kgDOLrOIdg',
     category: 'Announcements',
-    categoryId: '',
+    categoryId: 'DIC_kwDOLrOIds4DN2ir',
   },
 } as const;
 
