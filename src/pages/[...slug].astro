@@ -1,7 +1,7 @@
 ---
 import { render } from 'astro:content';
 import BaseLayout from '../layouts/BaseLayout.astro';
-import { estimateReadingTime, formatDate, getAllPosts, getPostUrl } from '../lib/posts';
+import { estimateReadingTime, formatDate, getAllPosts, getCategoryStyle, getPostUrl } from '../lib/posts';
 import { SITE, withBase } from '../site.config';
 
 export async function getStaticPaths() {
@@ -46,7 +46,10 @@ const tocHeadings = headings.filter((h) => h.depth >= 2 && h.depth <= 3);
                 <span>/</span>
                 <a
                   href={withBase(`/categories/${encodeURIComponent(cat)}/`)}
-                  class="hover:text-[var(--accent)]"
+                  class:list={[
+                    'rounded-md border px-2 py-0.5 text-[11px] font-medium transition-opacity hover:opacity-85',
+                    getCategoryStyle(cat),
+                  ]}
                 >
                   {cat}
                 </a>
@@ -194,7 +197,19 @@ const tocHeadings = headings.filter((h) => h.depth >= 2 && h.depth <= 3);
         window.addEventListener('scroll', updateProgress, { passive: true });
       }
 
-      // Enhance Shiki code blocks with language header & copy button
+      // Semantic callout styling for blockquotes
+      document.querySelectorAll<HTMLQuoteElement>('.prose-editorial blockquote').forEach((bq) => {
+        const text = bq.textContent || '';
+        if (text.includes('🟢') || text.includes('[!TIP]')) {
+          bq.classList.add('callout-tip');
+        } else if (text.includes('🟡') || text.includes('[!WARNING]')) {
+          bq.classList.add('callout-warn');
+        } else if (text.includes('🔵') || text.includes('[!NOTE]')) {
+          bq.classList.add('callout-note');
+        }
+      });
+
+      // Enhance Shiki code blocks with Mac dots, language badge & copy button
       document.querySelectorAll<HTMLPreElement>('pre.astro-code').forEach((pre) => {
         if (pre.parentElement?.classList.contains('code-wrapper')) return;
         const lang = pre.getAttribute('data-language') || 'text';
@@ -203,7 +218,15 @@ const tocHeadings = headings.filter((h) => h.depth >= 2 && h.depth <= 3);
 
         const header = document.createElement('div');
         header.className = 'code-header';
-        header.innerHTML = `<span>${lang}</span>`;
+        header.innerHTML = `
+          <div class="flex items-center gap-3">
+            <span class="code-dots">
+              <i style="background:#ef4444"></i>
+              <i style="background:#f59e0b"></i>
+              <i style="background:#10b981"></i>
+            </span>
+            <span class="text-[var(--accent)] font-medium">${lang}</span>
+          </div>`;
 
         const btn = document.createElement('button');
         btn.type = 'button';
@@ -211,7 +234,7 @@ const tocHeadings = headings.filter((h) => h.depth >= 2 && h.depth <= 3);
         btn.className = 'cursor-pointer hover:text-[var(--ink)] transition-colors';
         btn.addEventListener('click', async () => {
           await navigator.clipboard.writeText(pre.innerText);
-          btn.textContent = '已复制';
+          btn.textContent = '已复制 ✓';
           setTimeout(() => (btn.textContent = '复制'), 1500);
         });
 
@@ -221,7 +244,7 @@ const tocHeadings = headings.filter((h) => h.depth >= 2 && h.depth <= 3);
         wrapper.appendChild(pre);
       });
 
-      // Mermaid diagrams
+      // Mermaid diagrams with vibrant, refined palette
       const mermaidEls = document.querySelectorAll<HTMLElement>('.mermaid');
       if (mermaidEls.length > 0) {
         const sources = Array.from(mermaidEls).map((el) => el.textContent || '');
@@ -230,7 +253,38 @@ const tocHeadings = headings.filter((h) => h.depth >= 2 && h.depth <= 3);
           const isDark = document.documentElement.classList.contains('dark');
           mermaid.initialize({
             startOnLoad: false,
-            theme: isDark ? 'dark' : 'neutral',
+            theme: 'base',
+            themeVariables: isDark
+              ? {
+                  darkMode: true,
+                  background: '#0e1017',
+                  primaryColor: '#172554',
+                  primaryTextColor: '#e0f2fe',
+                  primaryBorderColor: '#3b82f6',
+                  lineColor: '#38bdf8',
+                  secondaryColor: '#064e3b',
+                  secondaryBorderColor: '#10b981',
+                  tertiaryColor: '#1e1b4b',
+                  tertiaryBorderColor: '#8b5cf6',
+                  clusterBkg: '#111827',
+                  clusterBorder: '#334155',
+                  edgeLabelBackground: '#0e1017',
+                }
+              : {
+                  darkMode: false,
+                  background: '#ffffff',
+                  primaryColor: '#dbeafe',
+                  primaryTextColor: '#1e3a8a',
+                  primaryBorderColor: '#3b82f6',
+                  lineColor: '#0284c7',
+                  secondaryColor: '#d1fae5',
+                  secondaryBorderColor: '#10b981',
+                  tertiaryColor: '#ede9fe',
+                  tertiaryBorderColor: '#8b5cf6',
+                  clusterBkg: '#f8fafc',
+                  clusterBorder: '#cbd5e1',
+                  edgeLabelBackground: '#ffffff',
+                },
           });
           mermaidEls.forEach((el, idx) => {
             el.removeAttribute('data-processed');

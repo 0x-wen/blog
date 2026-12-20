@@ -1,5 +1,5 @@
 ---
-import { formatDate, getPostUrl, estimateReadingTime, type PostEntry } from '../lib/posts';
+import { formatDate, getPostUrl, estimateReadingTime, getCategoryStyle, type PostEntry } from '../lib/posts';
 
 interface Props {
   post: PostEntry;
@@ -34,7 +34,12 @@ const primaryCategory = post.data.categories[0];
     <div class="flex shrink-0 items-center gap-3 pl-0 text-xs text-[var(--ink-muted)] sm:pl-4">
       {
         showCategory && primaryCategory && (
-          <span class="rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] px-2 py-0.5 text-[11px] text-[var(--ink-secondary)]">
+          <span
+            class:list={[
+              'rounded-md border px-2 py-0.5 text-[11px] font-medium',
+              getCategoryStyle(primaryCategory),
+            ]}
+          >
             {primaryCategory}
           </span>
         )
