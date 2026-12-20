@@ -7,11 +7,14 @@ const byPermalink = new Map(posts.map((p) => [p.data.permalink, p]));
 
 const series = [
   {
-    badge: 'UPCOMING · AI',
+    badge: 'SERIES 00 · AI-NATIVE',
     title: 'AI & Agent 工程化实战教程',
-    desc: '围绕 LLM 应用架构、Agent 工作流编排、Prompt 工程与自动化脚本落地，持续更新系统性教程。',
-    status: '筹备更新中',
-    chapters: [] as { title: string; href: string }[],
+    desc: '围绕 LLM 底层心智模型、Agent 工作流编排、RAG 检索与自动化工程落地，持续更新系统性教程。',
+    status: '连载中 · 1 篇',
+    chapters: ['2026/12/20/ai/ai-mental-model-k001']
+      .map((slug) => byPermalink.get(slug))
+      .filter((p): p is NonNullable<typeof p> => Boolean(p))
+      .map((p) => ({ title: p.data.title, href: getPostUrl(p) })),
   },
   {
     badge: 'SERIES 01 · WEB3',
