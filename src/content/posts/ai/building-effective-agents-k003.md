@@ -276,3 +276,230 @@ flowchart LR
 | **Transfer（工程迁移）** | `2 / 2` | 10 个真实场景全部能落地判断 |
 
 > **自媒体选题切片**：《别再瞎搭多 Agent 框架了！一张图看懂工业界真正稳定的 5 种 AI 编排模式（附 10 个实战选型案例）》
+
+
+---
+
+## 四、 实战编码落地：零框架原生 Python 并行 + Gate 校验 Demo
+
+光看架构图还不够，下面用 **约 200 行零第三方依赖的原生 Python**，把 K-001 ~ K-003 最核心的三个生产模式串成一个可直接运行的 Pipeline：
+
+1. **Parallelization-Sectioning（分片并行）**：使用 `ThreadPoolExecutor(max_workers=2)` 并发执行「干货提炼 (`digest`)」与「合规审查 (`compliance`)」，两个 Worker 各自拥有干净独立的上下文（Context Isolation），互不干扰。
+2. **Prompt Chaining + Gate（确定性代码校验）**：绝不轻信模型口头承诺的“我一定返回 JSON”，通过 `parse_and_validate()` 在代码层卡死 JSON 解析与必填字段校验；一旦拦截失败，把具体报错 `feedback` 注入下一轮提示词修正。
+3. **生产护栏（Guardrails）**：强制 `temperature=0.0` 保证结构化输出稳定性，配合 `max_retries=2` 上限防止异常情况下死循环烧 Token；内置 `--mock` 离线模拟模式（刻意让 `digest` 第 1 次返回非 JSON 文本，直观演示 Gate 拦截与自动重试恢复过程）。
+
+### 运行方式
+
+```bash
+# 1. 离线模拟模式（无需 API Key，直接观察并行执行 + Gate 拦截重试全流程）
+python3 week1_pipeline_demo.py --mock
+
+# 2. 真实 API 模式（兼容 OpenAI / DeepSeek / 通义千问等 OpenAI 协议接口）
+export OPENAI_API_KEY="sk-..."
+export OPENAI_BASE_URL="https://api.deepseek.com/v1"
+export OPENAI_MODEL="deepseek-chat"
+python3 week1_pipeline_demo.py
+```
+
+### 完整实现代码（`week1_pipeline_demo.py`）
+
+```python
+#!/usr/bin/env python3
+"""
+DOJO Week 1 实战产物：无框架原生 Python 编排 Demo
+演示 K-001 ~ K-003 三个核心模式：
+1. Parallelization-Sectioning（分片并行）：同时跑「干货提炼」与「合规审查」
+2. Prompt Chaining + Gate（确定性代码校验）：校验 JSON 结构与必填字段
+3. Guardrails（护栏）：Temperature=0 + max_retries 上限防止死循环烧 Token
+"""
+
+from __future__ import annotations
+
+import argparse
+import concurrent.futures
+import json
+import os
+import sys
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+from typing import Any
+
+SAMPLE_ARTICLE = """
+最近很多人都在焦虑 AI 会不会取代程序员，甚至花几千块买了各种“全网最强 100 门 AI 课”。
+其实对有编码基础的人来说，最有效的方法根本不是刷完 100 门导论课，
+而是先理解 LLM 的上下文窗口（Context Window）和 Tool Calling，
+再直接用原生 API 写一个带校验的小工具。
+记住：能用简单 Workflow 解决的问题，绝不要盲目上复杂的多 Agent 框架。
+"""
+
+
+def call_llm(system_prompt: str, user_prompt: str, temperature: float = 0.0) -> str:
+    """原生 HTTP 调用 OpenAI 兼容接口（零第三方依赖）。"""
+    api_key = os.environ.get("OPENAI_API_KEY")
+    if not api_key:
+        raise RuntimeError("未检测到 OPENAI_API_KEY，请先 export 或使用 --mock 模式运行。")
+
+    base_url = os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1").rstrip("/")
+    model = os.environ.get("OPENAI_MODEL", "gpt-4o-mini")
+    url = f"{base_url}/chat/completions"
+
+    payload = {
+        "model": model,
+        "temperature": temperature,
+        "messages": [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": user_prompt},
+        ],
+    }
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {api_key}",
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=45) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+            return data["choices"][0]["message"]["content"]
+    except urllib.error.HTTPError as e:
+        detail = e.read().decode("utf-8", errors="ignore")
+        raise RuntimeError(f"API HTTP {e.code}: {detail}") from e
+
+
+def mock_llm(task_name: str, attempt: int) -> str:
+    """模拟 LLM 输出：刻意让 digest 第 1 次吐出非法格式，用于演示 Gate 拦截与重试。"""
+    time.sleep(0.4)
+    if task_name == "digest":
+        if attempt == 1:
+            return "这里是一段模型没听话返回的纯文本，不是 JSON！"
+        return json.dumps(
+            {
+                "one_liner": "程序员学 AI 应跳过导论囤积症，直接用简单 Workflow 写出可验证的小工具。",
+                "key_points": [
+                    "先理解 Context Window 与 Tool Calling，再动手做项目",
+                    "能用简单确定性 Workflow 解决，不盲目上复杂多 Agent 框架",
+                ],
+                "content_seed": "为什么我砍掉了 100 门 AI 课，只用 100 行原生 Python 跑通第一个工作流？",
+            },
+            ensure_ascii=False,
+        )
+    if task_name == "compliance":
+        return json.dumps(
+            {
+                "risk_level": "low",
+                "flagged_words": ["全网最强"],
+                "suggestion": "引用他人课程口号时建议加引号或改为“夸张营销词”，避免平台限流。",
+            },
+            ensure_ascii=False,
+        )
+    raise ValueError(f"未知任务: {task_name}")
+
+
+def parse_and_validate(raw: str, required_keys: list[str]) -> tuple[bool, dict[str, Any] | str]:
+    """确定性代码校验（Gate）：不信模型口头承诺，用代码卡死 JSON 与必填字段。"""
+    text = raw.strip()
+    if text.startswith("```"):
+        lines = text.splitlines()
+        text = "\n".join(lines[1:-1]).strip()
+    try:
+        obj = json.loads(text)
+    except json.JSONDecodeError as e:
+        return False, f"JSON 解析失败: {e}"
+    if not isinstance(obj, dict):
+        return False, "顶层必须是 JSON 对象"
+    missing = [k for k in required_keys if k not in obj]
+    if missing:
+        return False, f"缺少必填字段: {missing}"
+    return True, obj
+
+
+def run_worker_with_gate(
+    task_name: str,
+    system_prompt: str,
+    user_prompt: str,
+    required_keys: list[str],
+    mock: bool,
+    max_retries: int = 2,
+) -> dict[str, Any]:
+    """执行单个 Worker，并在输出后挂上 Gate 校验与 max_retries 上限。"""
+    feedback = ""
+    for attempt in range(1, max_retries + 2):
+        print(f"  [{task_name}] 第 {attempt} 次调用开始...")
+        if mock:
+            raw = mock_llm(task_name, attempt)
+        else:
+            prompt = (
+                user_prompt
+                if not feedback
+                else f"{user_prompt}\n\n上次输出未通过校验，原因：{feedback}\n请严格只输出合法 JSON。"
+            )
+            raw = call_llm(system_prompt, prompt, temperature=0.0)
+
+        ok, result = parse_and_validate(raw, required_keys)
+        if ok:
+            print(f"  [{task_name}] ✅ Gate 校验通过（第 {attempt} 次）")
+            return result  # type: ignore[return-value]
+
+        feedback = str(result)
+        print(f"  [{task_name}] ❌ Gate 拦截：{feedback}")
+
+    raise RuntimeError(f"[{task_name}] 超过最大重试次数（max_retries={max_retries}），中止流程。")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="DOJO Week 1 原生 Python 并行 + Gate 校验 Demo")
+    parser.add_argument("--mock", action="store_true", help="离线模拟模式（无需 API Key）")
+    parser.add_argument("--input", type=str, help="可选：指定本地 Markdown/TXT 文件路径")
+    args = parser.parse_args()
+
+    article = Path(args.input).read_text(encoding="utf-8") if args.input else SAMPLE_ARTICLE.strip()
+    mode_label = "MOCK 离线模拟" if args.mock else "LIVE 真实 API"
+    print(f"=== 启动 Week 1 Pipeline（{mode_label}）===")
+    t0 = time.perf_counter()
+
+    # Parallelization-Sectioning：两个独立关注点并发执行，各自拥有干净的 Context（上下文隔离）
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+        f_digest = pool.submit(
+            run_worker_with_gate,
+            "digest",
+            "你是冷静的技术内容编辑。只输出合法 JSON，包含 one_liner, key_points(数组), content_seed 三个字段。",
+            f"请提炼以下文章的核心观点并给出 1 个自媒体选题：\n\n{article}",
+            ["one_liner", "key_points", "content_seed"],
+            args.mock,
+        )
+        f_comp = pool.submit(
+            run_worker_with_gate,
+            "compliance",
+            "你是严格的国内内容平台合规审查员。只输出合法 JSON，包含 risk_level(low/medium/high), flagged_words(数组), suggestion 三个字段。",
+            f"请审查以下文章是否存在绝对化营销词或合规风险：\n\n{article}",
+            ["risk_level", "flagged_words", "suggestion"],
+            args.mock,
+        )
+        digest_res = f_digest.result()
+        comp_res = f_comp.result()
+
+    elapsed = time.perf_counter() - t0
+    report = {
+        "mode": "mock" if args.mock else "live",
+        "elapsed_sec": round(elapsed, 2),
+        "digest": digest_res,
+        "compliance": comp_res,
+    }
+
+    out_path = Path("labs/output/report.json")
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    print(f"\n=== 汇总完成（耗时 {elapsed:.2f}s）→ {out_path} ===")
+    print(json.dumps(report, ensure_ascii=False, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+```
