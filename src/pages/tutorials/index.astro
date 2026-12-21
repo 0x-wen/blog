@@ -7,7 +7,17 @@ const byPermalink = new Map(posts.map((p) => [p.data.permalink, p]));
 
 const series = [
   {
-    badge: 'SERIES 00 · AI-NATIVE',
+    badge: 'SERIES 01 · ARCHITECTURE',
+    title: 'AI-Native QA 测试平台架构实战',
+    desc: '从零构建 AI-Native 自动化测试平台：需求预审双门禁、可定位批注工作台、SQLite 版本化与自动化执行闭环。',
+    status: '连载中 · 1 篇',
+    chapters: ['2026/12/22/ai/ai-native-qa-module1-requirement-analysis']
+      .map((slug) => byPermalink.get(slug))
+      .filter((p): p is NonNullable<typeof p> => Boolean(p))
+      .map((p) => ({ title: p.data.title, href: getPostUrl(p) })),
+  },
+  {
+    badge: 'SERIES 02 · AI-NATIVE',
     title: 'AI & Agent 工程化实战教程',
     desc: '围绕 LLM 底层心智模型、Agent 工作流编排、RAG 检索与自动化工程落地，持续更新系统性教程。',
     status: '连载中 · 5 篇',
