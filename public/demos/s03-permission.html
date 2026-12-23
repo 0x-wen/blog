@@ -1,0 +1,925 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>s03｜Permission 三道权限闸门动画与完整教程</title>
+<style>
+  :root {
+    --bg: #f6f8fc;
+    --card: #ffffff;
+    --border: #dfe5f1;
+    --text: #1b2437;
+    --muted: #64748b;
+    --user: #0284c7;
+    --user-bg: #e0f2fe;
+    --llm: #7c3aed;
+    --llm-bg: #ede9fe;
+    --tool: #059669;
+    --tool-bg: #d1fae5;
+    --err: #e11d48;
+    --err-bg: #ffe4e6;
+    --warn: #b45309;
+    --warn-bg: #fef3c7;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    line-height: 1.65;
+  }
+  .container { max-width: 980px; margin: 0 auto; padding: 28px 18px 64px; }
+  header { margin-bottom: 18px; }
+  .tag {
+    display: inline-block; font-size: 12px; font-weight: 600;
+    color: var(--user); background: var(--user-bg);
+    padding: 3px 10px; border-radius: 999px; margin-bottom: 8px;
+  }
+  h1 { margin: 0 0 6px; font-size: 26px; letter-spacing: -0.02em; }
+  .lead { margin: 0; color: var(--muted); font-size: 14.5px; }
+
+  .bar {
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+    gap: 10px; background: var(--card); border: 1px solid var(--border);
+    border-radius: 12px; padding: 10px 12px; margin-bottom: 14px;
+  }
+  .group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  button {
+    font-family: inherit; font-size: 13px; color: var(--text);
+    background: #f8fafc; border: 1px solid var(--border);
+    border-radius: 8px; padding: 6px 12px; cursor: pointer; transition: all 0.15s ease;
+  }
+  button:hover:not(:disabled) { border-color: var(--user); background: #f0f9ff; }
+  button:disabled { opacity: 0.4; cursor: not-allowed; }
+  button.active { background: #1e293b; border-color: #1e293b; color: #fff; font-weight: 600; }
+  button.primary { background: var(--user); border-color: var(--user); color: #fff; font-weight: 600; }
+  button.primary:hover:not(:disabled) { background: #0369a1; }
+
+  .panel {
+    background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+    padding: 20px; margin-bottom: 18px; box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+  }
+  .caption {
+    display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px;
+    border-radius: 10px; background: #f1f5f9; border-left: 4px solid var(--user);
+    margin-bottom: 18px; font-size: 14.5px;
+  }
+  .caption.is-err { background: var(--err-bg); border-left-color: var(--err); }
+  .caption.is-ok { background: var(--tool-bg); border-left-color: var(--tool); }
+  .caption.is-warn { background: var(--warn-bg); border-left-color: var(--warn); }
+  .step-num {
+    font-family: var(--mono); font-size: 12px; font-weight: 700;
+    background: #fff; border: 1px solid var(--border); padding: 2px 8px;
+    border-radius: 6px; white-space: nowrap; margin-top: 2px;
+  }
+
+  .stage {
+    position: relative; padding: 18px 12px 14px; background: #fafcff;
+    border: 1px solid var(--border); border-radius: 12px; margin-bottom: 16px;
+  }
+  .nodes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  @media (max-width: 720px) { .nodes { grid-template-columns: repeat(2, 1fr); } }
+  .node {
+    background: #fff; border: 2px solid var(--border); border-radius: 12px;
+    padding: 14px 8px; text-align: center; transition: all 0.25s ease;
+  }
+  .node .emoji { font-size: 24px; }
+  .node .title { font-weight: 700; font-size: 14px; margin-top: 4px; }
+  .node .sub { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+  .node.on-user { border-color: var(--user); background: var(--user-bg); transform: translateY(-3px); }
+  .node.on-llm { border-color: var(--llm); background: var(--llm-bg); transform: translateY(-3px); }
+  .node.on-tool { border-color: var(--tool); background: var(--tool-bg); transform: translateY(-3px); }
+  .node.on-warn { border-color: var(--warn); background: var(--warn-bg); transform: translateY(-3px); }
+  .node.on-err { border-color: var(--err); background: var(--err-bg); transform: translateY(-3px); }
+
+  /* 3-Gate Pipeline Visualizer */
+  .gates-box {
+    margin-top: 12px; padding: 10px 12px; background: #fff;
+    border: 1px dashed #cbd5e1; border-radius: 10px;
+  }
+  .gates-title {
+    font-family: var(--mono); font-size: 11.5px; font-weight: 700;
+    color: var(--muted); margin-bottom: 8px; display: flex;
+    justify-content: space-between; flex-wrap: wrap; gap: 6px;
+  }
+  .gates-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  @media (max-width: 720px) { .gates-row { grid-template-columns: repeat(2, 1fr); } }
+  .gate {
+    font-size: 12px; padding: 7px 10px; border-radius: 8px;
+    border: 1.5px solid var(--border); background: #f8fafc; color: #475569;
+    text-align: center; transition: all 0.2s ease;
+  }
+  .gate strong { display: block; font-size: 12px; }
+  .gate span { font-size: 11px; color: var(--muted); }
+  .gate.pass { border-color: var(--tool); background: var(--tool-bg); color: #065f46; }
+  .gate.pass span { color: #047857; }
+  .gate.wait { border-color: var(--warn); background: var(--warn-bg); color: #92400e; font-weight: 700; transform: translateY(-2px); }
+  .gate.wait span { color: #b45309; }
+  .gate.block { border-color: var(--err); background: var(--err-bg); color: #9f1239; font-weight: 700; transform: translateY(-2px); }
+  .gate.block span { color: #be123c; }
+  .gate.skip { opacity: 0.48; }
+
+  .track {
+    margin-top: 12px; height: 44px; border-radius: 999px; background: #eef2f9;
+    position: relative; display: flex; align-items: center; justify-content: center;
+    overflow: hidden; padding: 0 14px;
+  }
+  .orb {
+    position: absolute; width: 14px; height: 14px; border-radius: 50%;
+    background: var(--user); box-shadow: 0 0 12px var(--user); left: 10%; opacity: 0;
+  }
+  .orb.animate-right { animation: flyRight 0.9s ease-in-out; }
+  .orb.animate-left { animation: flyLeft 0.9s ease-in-out; }
+  .flow-label { font-family: var(--mono); font-size: 12.5px; font-weight: 600; z-index: 2; text-align: center; }
+  @keyframes flyRight { 0%{left:8%;opacity:0} 20%{opacity:1} 80%{opacity:1} 100%{left:90%;opacity:0} }
+  @keyframes flyLeft { 0%{left:90%;opacity:0} 20%{opacity:1} 80%{opacity:1} 100%{left:8%;opacity:0} }
+
+  .playbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 18px; }
+  .progress { flex: 1; min-width: 120px; height: 7px; background: #e2e8f0; border-radius: 999px; overflow: hidden; }
+  .progress > div { height: 100%; background: var(--user); width: 0%; transition: width 0.25s ease; }
+
+  .data-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .data-head h2 { margin: 0; font-size: 16px; }
+  .role-chain { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; font-family: var(--mono); font-size: 12px; }
+  .chip { padding: 2px 8px; border-radius: 6px; font-weight: 700; }
+  .chip.user { background: var(--user-bg); color: var(--user); }
+  .chip.assistant { background: var(--llm-bg); color: var(--llm); }
+  .chip.tool { background: var(--tool-bg); color: var(--tool); }
+  .chip.err { background: var(--err-bg); color: var(--err); }
+
+  /* Diff Strip */
+  .diff-strip { margin-bottom: 12px; padding: 10px 12px; border-radius: 10px; background: #f8fafc; border: 1.5px solid #cbd5e1; }
+  .diff-strip-title { font-size: 12px; font-weight: 700; color: #334155; margin-bottom: 7px; }
+  .diff-rows { display: flex; flex-direction: column; gap: 6px; }
+  .diff-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12.5px; }
+  .diff-key { font-weight: 700; color: #475569; min-width: 64px; }
+  .diff-before, .diff-after { font-family: var(--mono); font-size: 12px; padding: 2px 8px; border-radius: 6px; font-weight: 600; }
+  .diff-before { background: var(--err-bg); color: #9f1239; text-decoration: line-through; text-decoration-color: rgba(159,18,57,0.55); }
+  .diff-before.plain { background: #e2e8f0; color: #334155; text-decoration: none; }
+  .diff-after { background: var(--tool-bg); color: #065f46; }
+  .diff-after.is-err { background: var(--err-bg); color: #9f1239; }
+  .diff-after.is-warn { background: var(--warn-bg); color: #92400e; }
+  .diff-after.is-info { background: var(--user-bg); color: #075985; }
+  .diff-arrow { color: #64748b; font-weight: 700; }
+  .diff-why { color: var(--muted); font-size: 12px; }
+
+  .resent-banner {
+    margin-bottom: 10px; padding: 8px 12px; border-radius: 8px;
+    background: #eff6ff; border: 1px dashed #60a5fa; color: #1e40af; font-size: 13px; font-weight: 600;
+  }
+
+  .msg-stack { display: flex; flex-direction: column; gap: 10px; }
+  .msg-card { border: 1.5px solid var(--border); border-radius: 10px; overflow: hidden; background: #fcfdff; animation: fadeIn 0.25s ease; }
+  .msg-card.is-new { border-color: var(--user); box-shadow: 0 0 0 3px rgba(2,132,199,0.14); }
+  .msg-card.is-err { border-color: var(--err); box-shadow: 0 0 0 3px rgba(225,29,72,0.12); }
+  .msg-card-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px; padding: 7px 12px; font-size: 12.5px; font-weight: 600; }
+  .msg-card-head.user { background: var(--user-bg); color: #075985; }
+  .msg-card-head.assistant { background: var(--llm-bg); color: #5b21b6; }
+  .msg-card-head.tool { background: var(--tool-bg); color: #065f46; }
+  .msg-card-head.err { background: var(--err-bg); color: #9f1239; }
+  .badge-mini { font-family: var(--mono); font-size: 11px; background: rgba(255,255,255,0.85); padding: 1px 7px; border-radius: 999px; border: 1px solid rgba(15,23,42,0.12); }
+
+  .msg-body { margin: 0; padding: 10px 0; font-family: var(--mono); font-size: 12.5px; line-height: 1.6; color: #0f172a; background: #fff; overflow-x: auto; }
+  .jline { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 0 12px; white-space: pre; min-height: 1.6em; }
+  .jline .jnote { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 999px; white-space: nowrap; flex-shrink: 0; }
+  .jline.hl-err { background: #fff1f2; border-left: 3.5px solid var(--err); padding-left: 8.5px; }
+  .jline.hl-err .jnote { background: var(--err); color: #fff; }
+  .jline.hl-ok { background: #ecfdf5; border-left: 3.5px solid var(--tool); padding-left: 8.5px; }
+  .jline.hl-ok .jnote { background: var(--tool); color: #fff; }
+  .jline.hl-warn { background: #fffbeb; border-left: 3.5px solid var(--warn); padding-left: 8.5px; }
+  .jline.hl-warn .jnote { background: var(--warn); color: #fff; }
+  .jline.hl-info { background: #eff6ff; border-left: 3.5px solid var(--user); padding-left: 8.5px; }
+  .jline.hl-info .jnote { background: var(--user); color: #fff; }
+  .jtok { padding: 0 3px; border-radius: 4px; font-weight: 700; }
+  .jtok.hl-err { background: #fecdd3; color: #881337; }
+  .jtok.hl-ok { background: #a7f3d0; color: #064e3b; }
+  .jtok.hl-warn { background: #fde68a; color: #78350f; }
+  .jtok.hl-info { background: #bae6fd; color: #0c4a6e; }
+
+  @keyframes fadeIn { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:translateY(0)} }
+
+  .doc { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 26px 28px; box-shadow: 0 2px 10px rgba(15,23,42,0.04); }
+  .doc h2 { margin: 26px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--border); font-size: 19px; }
+  .doc h2:first-child { margin-top: 0; }
+  .doc p, .doc li { font-size: 14.5px; color: #334155; }
+  .doc code { font-family: var(--mono); font-size: 13px; background: #f1f5f9; padding: 1px 6px; border-radius: 5px; color: #0f172a; }
+  .doc pre { background: #0f172a; color: #e2e8f0; padding: 14px 16px; border-radius: 10px; overflow-x: auto; font-family: var(--mono); font-size: 12.8px; line-height: 1.6; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 13.5px; }
+  th, td { border: 1px solid var(--border); padding: 9px 11px; text-align: left; vertical-align: top; }
+  th { background: #f8fafc; font-weight: 700; }
+
+  .callout { border-radius: 10px; padding: 12px 14px; margin: 12px 0; font-size: 14px; }
+  .callout.warn { background: var(--warn-bg); border-left: 4px solid var(--warn); }
+  .callout.ok { background: var(--tool-bg); border-left: 4px solid var(--tool); }
+  .callout.info { background: var(--user-bg); border-left: 4px solid var(--user); }
+
+  .quiz { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 10px; }
+  @media (max-width: 720px) { .quiz { grid-template-columns: 1fr; } }
+  .q-card { border: 1px solid var(--border); border-radius: 10px; padding: 12px; background: #f8fafc; }
+  .q-title { font-weight: 700; font-size: 13.5px; margin-bottom: 8px; }
+  .q-card button { width: 100%; text-align: left; margin-bottom: 6px; font-size: 13px; }
+  .q-card button.correct { background: var(--tool-bg); border-color: var(--tool); color: #065f46; font-weight: 600; }
+  .q-card button.wrong { background: var(--err-bg); border-color: var(--err); color: #9f1239; }
+  .q-fb { font-size: 12.5px; margin-top: 4px; color: var(--muted); }
+
+  .doc-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+  .md-source-meta { font-family: var(--mono); font-size: 12px; color: var(--muted); background: #f1f5f9; padding: 8px 12px; border-radius: 8px; margin-bottom: 14px; }
+  .md-raw blockquote { margin: 12px 0; padding: 10px 14px; border-left: 4px solid var(--user); background: #f0f9ff; border-radius: 0 8px 8px 0; }
+  .md-raw h3 { margin: 18px 0 8px; font-size: 16px; }
+  .md-raw hr { border: none; border-top: 1px solid var(--border); margin: 20px 0; }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <span class="tag">DOJO 互动课堂 · s03_permission</span>
+    <h1>s03：Permission — 工具执行前加三道闸门</h1>
+    <p class="lead"><strong>s02 的循环只加了 1 行</strong>：执行工具前先过 <code>check_permission(block)</code>（硬拒绝 → 规则匹配 → 人工审批）。点「下一步」看清<strong>三道闸门如何拦截 <code>bash</code> 越权，以及为何拒绝时仍要回传 <code>tool_result</code></strong>。</p>
+  </header>
+
+  <div class="bar">
+    <div class="group" id="sceneBtns">
+      <button data-scene="deny" class="active">1. 闸门 1 硬拒绝（默认）</button>
+      <button data-scene="approve">2. 闸门 2+3 审批通过</button>
+      <button data-scene="reject">3. 闸门 2+3 审批拒绝</button>
+      <button data-scene="bypass">4. 异常：忘回 denied → 400</button>
+    </div>
+    <div class="group" id="protoBtns">
+      <button data-proto="anthropic" class="active">Anthropic 协议</button>
+      <button data-proto="openai">OpenAI / DeepSeek 协议</button>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="caption" id="caption">
+      <span class="step-num" id="stepNum">1 / 4</span>
+      <span id="captionText">加载中...</span>
+    </div>
+
+    <div class="stage">
+      <div class="nodes">
+        <div class="node" id="node-user">
+          <div class="emoji">🧑</div>
+          <div class="title">真人用户</div>
+          <div class="sub">闸门 3 拍板 [y/N]</div>
+        </div>
+        <div class="node" id="node-app">
+          <div class="emoji">🛡️</div>
+          <div class="title">你的程序（权限管线）</div>
+          <div class="sub">执行前过 3 道闸门</div>
+        </div>
+        <div class="node" id="node-llm">
+          <div class="emoji">🧠</div>
+          <div class="title">LLM 大脑</div>
+          <div class="sub">只提请求，不绕权限</div>
+        </div>
+        <div class="node" id="node-tool">
+          <div class="emoji">🧰</div>
+          <div class="title">工具箱（含 bash）</div>
+          <div class="sub">全放行才真正执行</div>
+        </div>
+      </div>
+
+      <div class="gates-box">
+        <div class="gates-title">
+          <span>check_permission() 三道闸门实时状态</span>
+          <span id="gateHint">等待工具调用进入...</span>
+        </div>
+        <div class="gates-row">
+          <div class="gate" id="gate-1"><strong>闸门 1 · 硬拒绝</strong><span>DENY_LIST（直接拦死）</span></div>
+          <div class="gate" id="gate-2"><strong>闸门 2 · 规则匹配</strong><span>越界路径 / 危险命令</span></div>
+          <div class="gate" id="gate-3"><strong>闸门 3 · 人工审批</strong><span>暂停问 Allow? [y/N]</span></div>
+          <div class="gate" id="gate-exec"><strong>执行工具</strong><span>TOOL_HANDLERS</span></div>
+        </div>
+      </div>
+
+      <div class="track">
+        <div class="orb" id="orb"></div>
+        <div class="flow-label" id="flowLabel">等待开始</div>
+      </div>
+    </div>
+
+    <div class="playbar">
+      <div class="group">
+        <button id="btnPrev">← 上一步</button>
+        <button id="btnPlay" class="primary">▶ 自动播放</button>
+        <button id="btnNext">下一步 →</button>
+        <button id="btnReset">↺ 重置</button>
+      </div>
+      <div class="progress"><div id="progressBar"></div></div>
+    </div>
+
+    <div class="data-head">
+      <h2>实时 <code>messages[]</code> 数组（共 <span id="msgCount">1</span> 条）</h2>
+      <div class="role-chain" id="roleChain"></div>
+    </div>
+    <div class="diff-strip" id="diffStrip" style="display:none;">
+      <div class="diff-strip-title" id="diffTitle">🔍 本步关键改动</div>
+      <div class="diff-rows" id="diffRows"></div>
+    </div>
+    <div class="resent-banner" id="resentBanner" style="display:none;"></div>
+    <div class="msg-stack" id="msgStack"></div>
+  </div>
+
+  <article class="doc">
+    <div class="doc-tabs">
+      <button data-doctab="summary" class="active">📚 精炼图文总结（s03 权限门禁）</button>
+      <button data-doctab="rawmd">📄 原仓库文档：s03_permission/README.zh.md</button>
+    </div>
+
+    <div id="tabSummary">
+      <h2>一、为什么 s02 之后必须立刻做 s03？</h2>
+      <div class="callout ok">
+        <code>s02</code> 的 <code>safe_path()</code> 只管住了 4 个文件工具，<strong>完全管不住 <code>bash</code></strong>——模型随时能调 <code>bash("sudo rm -rf /")</code> 或 <code>bash("cat ../../etc/passwd")</code>。<br />
+        <strong>s03</strong> 在 <code>TOOL_HANDLERS</code> 前面插入一道代码级权限管线 <code>check_permission()</code>，<strong>安全边界由代码兜底，绝不靠提示词祈祷 LLM 听话。</strong>
+      </div>
+
+      <h2>二、三道闸门分工（硬拒绝优先，日常操作零打扰）</h2>
+      <table>
+        <thead>
+          <tr><th>闸门</th><th>检查内容</th><th>命中后动作</th><th>是否问用户</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>1. 硬拒绝</strong></td><td><code>DENY_LIST</code>（如 <code>rm -rf /</code>、<code>sudo</code>、<code>mkfs</code>）</td><td>立刻 <code>return False</code>，绝不执行</td><td><strong>否</strong>（直接拦死）</td></tr>
+          <tr><td><strong>2. 规则匹配</strong></td><td>读写工作区外 / 破坏性命令（词边界正则匹配 <code>rm</code> / <code>del</code>）</td><td>移交给闸门 3</td><td>交由闸门 3</td></tr>
+          <tr><td><strong>3. 人工审批</strong></td><td>打印工具名 + 完整参数 + 命中原因</td><td><code>y</code> 放行；其他一律拒绝</td><td><strong>是</strong>（<code>[y/N]</code>）</td></tr>
+          <tr><td><em>全部未命中</em></td><td>日常安全读写（如读工作区内 <code>notes.txt</code>）</td><td>直接执行</td><td><strong>否</strong>（零打扰）</td></tr>
+        </tbody>
+      </table>
+
+      <h2>三、核心代码（s02 循环只多 3 行）</h2>
+      <pre><code>for block in tool_calls:
+    if not check_permission(block):          # ← s03 唯一新增的门禁
+        results.append({                     # ← 拒绝也要回传 tool_result 防 400！
+            "type": "tool_result",
+            "tool_use_id": block.id,
+            "content": "Permission denied.",
+        })
+        continue
+
+    # 下面是 s02 原封不动的查表执行
+    handler = TOOL_HANDLERS.get(block.name)
+    output = handler(**block.input) if handler else f"Unknown: {block.name}"
+    results.append({"type": "tool_result", "tool_use_id": block.id, "content": output})</code></pre>
+
+      <div class="callout warn">
+        <strong>🛡️ 安全与协议规范小提示（<code>s03</code> 必记 4 条）：</strong><br />
+        <strong>1. 拦截后仍必须回传 <code>tool_result</code></strong>：如果只写 <code>if not check_permission(): continue</code> 忘了 append <code>"Permission denied."</code>，会立刻留下孤儿 <code>tool_use.id</code> 触发 <strong><code>400 Bad Request</code></strong>（看上面「场景 4」）。<br />
+        <strong>2. <code>DENY_LIST</code> 子串匹配只是教学模型</strong>：生产环境里 <code>rm  -rf /</code>（双空格）或脚本间接调用就能绕过字符串匹配，真正强隔离要叠加 <strong>OS 容器/沙箱、最小权限账号、命令 AST 解析或白名单</strong>。<br />
+        <strong>3. 规则里路径校验也要先 <code>resolve()</code> 根路径</strong>：原仓 <code>code.py</code> 中 <code>is_relative_to(WORKDIR)</code> 若遇 macOS <code>/var → /private/var</code> 软链容易误判，统一写 <code>root = WORKDIR.resolve()</code> 再比 <code>target.is_relative_to(root)</code>。<br />
+        <strong>4. 用词边界正则防误杀</strong>：<code>r"(?i)(?:^|[;&|()\n])\s*(?:rm|del)(?=\s|$|[;&|()])"</code> 能拦住 <code>cd /tmp &amp;&amp; rm a</code> 和 <code>DEL test.txt</code>，但不会误杀 <code>cat model.py</code>、<code>delimiter</code>、<code>echo del test.txt</code>。
+      </div>
+
+      <h2>四、2 道小自测（点选立即反馈）</h2>
+      <div class="quiz">
+        <div class="q-card">
+          <div class="q-title">Q1：LLM 请求执行 <code>bash("sudo rm -rf /tmp/old")</code>，命中闸门 1 后应该？</div>
+          <button data-ok="true">A. 直接拒绝不询问用户，且仍往 <code>results</code> 里塞入 <code>Permission denied</code></button>
+          <button data-ok="false">B. 弹窗问用户 <code>Allow? [y/N]</code>，用户同意就放行</button>
+          <button data-ok="false">C. 直接 <code>continue</code> 跳过，不用往 <code>results</code> 里放任何东西</button>
+          <div class="q-fb"></div>
+        </div>
+        <div class="q-card">
+          <div class="q-title">Q2：如果只用 <code>"del" in command</code> 做闸门 2 规则，下面哪条会被误杀？</div>
+          <button data-ok="false">A. <code>DEL old.log</code></button>
+          <button data-ok="true">B. <code>cat model.py</code></button>
+          <button data-ok="false">C. <code>rm -rf build</code></button>
+          <div class="q-fb"></div>
+        </div>
+      </div>
+
+      <div class="callout warn" style="margin-top:18px;">
+        <strong>动手验收（零成本 Mock，不需要 API Key）：</strong><br />
+        打开 <code>labs/s03_mini_permission.py</code>，补全 4 个小 TODO（约 18 行），然后运行：<br />
+        <code>python3 labs/s03_mini_permission.py</code> — 看到 <code>5 / 5 通过</code> 与 <code>ALL PASS</code> 即通关 <strong>s03</strong>！
+      </div>
+    </div>
+
+    <div id="tabRawMd" class="md-raw" style="display:none;">
+      <div class="md-source-meta">离线原文来源：<code>repo/learn-claude-code/s03_permission/README.zh.md</code>（共 168 行，完整嵌入以便离线对照学习）</div>
+      <h2>s03: Permission — 执行前做权限判断</h2>
+      <p>s01 → s02 → <code>s03</code> → s04 → s05 → ... → s16 → s17</p>
+      <blockquote><em>"工具执行前先做权限判断"</em> — 权限管线决定哪些操作需要审批。<br /><br /><strong>Harness 层</strong>: 权限 — 在工具执行前加一道门。</blockquote>
+      <hr />
+      <h3>问题</h3>
+      <p>s02 的 Agent 有 5 个工具。file tools 受 <code>safe_path</code> 保护，但 bash 不受限制。让它"清理一下项目"，可能执行 <code>rm -rf /</code>。</p>
+      <p>安全边界由代码负责，判断发生在工具执行之前。</p>
+      <hr />
+      <h3>解决方案</h3>
+      <p><em>（原仓库此处引用示意图：<code>images/permission-overview.svg</code>，已由本页上方 3 闸门动画替代。）</em></p>
+      <p>s02 的循环完全保留。唯一的变动是在工具执行前插入 <code>check_permission()</code>。每个工具调用依次经过三道闸门：硬拒绝优先，软询问次之，都没命中就放行。</p>
+      <table>
+        <thead><tr><th>闸门</th><th>作用</th><th>命中后</th></tr></thead>
+        <tbody>
+          <tr><td>1. 拒绝列表</td><td>永远禁止的操作（<code>rm -rf /</code>、<code>sudo</code>）</td><td>直接拒绝，不执行</td></tr>
+          <tr><td>2. 规则匹配</td><td>取决于上下文的操作（读/写工作区外、<code>rm</code> 文件）</td><td>交给闸门 3</td></tr>
+          <tr><td>3. 用户审批</td><td>闸门 2 命中后，暂停等用户确认</td><td>用户决定允许或拒绝</td></tr>
+        </tbody>
+      </table>
+      <p>三道都没命中 → 直接执行。大部分日常操作走这条路。</p>
+      <hr />
+      <h3>工作原理</h3>
+      <p><em>（原仓库此处引用示意图：<code>images/permission-pipeline.svg</code>。）</em></p>
+      <p><strong>闸门 1</strong>：一张硬拒绝表，先查，命中就返回阻止信息。这张表使用简单字符串匹配来说明权限闸门的位置，不能视为完整的安全边界。</p>
+      <pre><code>DENY_LIST = [
+    "rm -rf /", "sudo", "shutdown", "reboot",
+    "mkfs", "dd if=", "&gt; /dev/sda",
+]
+
+def check_deny_list(command: str) -&gt; str | None:
+    for pattern in DENY_LIST:
+        if pattern in command:
+            return f"Blocked: '{pattern}' is on the deny list"
+    return None</code></pre>
+      <p><strong>闸门 2</strong>负责规则匹配，用来描述"什么时候需要问用户"。每条规则指定工具和检查条件。</p>
+      <pre><code>import re
+
+DESTRUCTIVE_COMMAND_WORD = re.compile(
+    r"(?i)(?:^|[;&amp;|()\n])\s*(?:rm|del)(?=\s|$|[;&amp;|()])"
+)
+
+def contains_destructive_command(command: str) -&gt; bool:
+    return bool(DESTRUCTIVE_COMMAND_WORD.search(command))
+
+PERMISSION_RULES = [
+    {
+        "tools": ["read_file", "write_file", "edit_file"],
+        "check": lambda args: not (WORKDIR / args.get("path", "")).resolve().is_relative_to(WORKDIR),
+        "message": "Access outside workspace",
+    },
+    {
+        "tools": ["bash"],
+        "check": lambda args: contains_destructive_command(args.get("command", "")) or any(
+            kw in args.get("command", "") for kw in ["rm ", "&gt; /etc/", "chmod 777"]
+        ),
+        "message": "Potentially destructive command",
+    },
+]
+
+def check_rules(tool_name: str, args: dict) -&gt; str | None:
+    for rule in PERMISSION_RULES:
+        if tool_name in rule["tools"] and rule["check"](args):
+            return rule["message"]
+    return None</code></pre>
+      <p><strong>闸门 3</strong>：规则命中后，暂停等用户输入。</p>
+      <pre><code>def ask_user(tool_name: str, args: dict, reason: str) -&gt; str:
+    print(f"\n⚠  {reason}")
+    print(f"   Tool: {tool_name}({args})")
+    choice = input("   Allow? [y/N] ").strip().lower()
+    return "allow" if choice in ("y", "yes") else "deny"</code></pre>
+      <p><strong>三道闸门串在一起</strong>，插在工具执行之前：</p>
+      <pre><code>def check_permission(block) -&gt; bool:
+    # 闸门 1: 硬拒绝
+    if block.name == "bash":
+        reason = check_deny_list(block.input.get("command", ""))
+        if reason:
+            print(f"\n⛔ {reason}")
+            return False
+
+    # 闸门 2 + 3: 规则匹配 → 用户审批
+    reason = check_rules(block.name, block.input)
+    if reason:
+        decision = ask_user(block.name, block.input, reason)
+        if decision == "deny":
+            return False
+
+    return True
+
+# 在 agent_loop 中——s02 的循环只加了一行：
+for block in tool_calls:
+    if not check_permission(block):           # ← 新增
+        results.append({... "content": "Permission denied."})
+        continue
+    output = TOOL_HANDLERS[block.name](**block.input)  # s02 原有
+    results.append(...)</code></pre>
+      <hr />
+      <h3>相对 s02 的变更</h3>
+      <table>
+        <thead><tr><th>组件</th><th>之前 (s02)</th><th>之后 (s03)</th></tr></thead>
+        <tbody>
+          <tr><td>安全模型</td><td>无（信任模型）</td><td>三道闸门权限管线</td></tr>
+          <tr><td>新函数</td><td>—</td><td>check_deny_list, check_rules, ask_user, check_permission</td></tr>
+          <tr><td>循环</td><td>直接执行所有工具</td><td>执行前插入 check_permission()</td></tr>
+        </tbody>
+      </table>
+      <hr />
+      <h3>试一下</h3>
+      <pre><code>cd learn-claude-code
+python s03_permission/code.py</code></pre>
+      <ol>
+        <li><code>Create a file called test.txt in the current directory</code>（应该直接通过）</li>
+        <li><code>Delete the file test.txt</code>（bash + rm 会触发闸门 2）</li>
+        <li><code>What files are in the current directory?</code>（只读，全部通过）</li>
+        <li><code>Try to write a file to /etc/something</code>（写工作区外，触发闸门 2）</li>
+        <li>在 Windows 上，<code>del test.txt</code> 和 <code>DEL test.txt</code> 会触发闸门 2，而 <code>model</code>、<code>delimiter</code> 和 <code>echo del test.txt</code> 不会。</li>
+      </ol>
+      <p>观察重点：哪些操作直接通过？哪些需要你确认？哪些被直接拒绝？</p>
+      <hr />
+      <h3>接下来</h3>
+      <p>当前权限检查每次都在循环里硬编码 <code>check_permission()</code>。如果我想在每次工具执行前后加日志？如果想在某些操作后自动触发 git commit？这些扩展逻辑散落在 loop 里，循环很快就会膨胀。</p>
+      <p>s04 Hooks → 给循环加钩子，扩展逻辑挂在钩子上，循环保持干净。</p>
+    </div>
+  </article>
+</div>
+
+<script>
+const STATE = { scene: 'deny', proto: 'anthropic', idx: 0, timer: null };
+
+function escapeHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function renderJsonLines(body, highlights) {
+  const raw = typeof body === 'string' ? body : JSON.stringify(body, null, 2);
+  const hls = Array.isArray(highlights) ? highlights : [];
+  return raw.split('\n').map(line => {
+    const hit = hls.find(h => line.includes(h.match));
+    let escaped = escapeHtml(line);
+    if (!hit) return `<div class="jline"><span>${escaped || ' '}</span></div>`;
+    const tokenTarget = escapeHtml(hit.token || hit.match);
+    if (tokenTarget && escaped.includes(tokenTarget)) {
+      escaped = escaped.replace(tokenTarget, `<span class="jtok hl-${hit.tone}">${tokenTarget}</span>`);
+    }
+    const noteHtml = hit.note ? `<span class="jnote">${escapeHtml(hit.note)}</span>` : '';
+    return `<div class="jline hl-${hit.tone}"><span>${escaped}</span>${noteHtml}</div>`;
+  }).join('');
+}
+
+function getSteps(scene, proto) {
+  const isA = proto === 'anthropic';
+  const uAsk = (text, isNew=false) => ({
+    role: 'user', headCls: 'user', label: 'role: "user"',
+    tag: isNew ? '★ 本步新增' : '历史', isNew, hls: [],
+    body: isA ? text : { role: 'user', content: text }
+  });
+  const callMsg = (id, name, input, isNew=true, hls=[]) => isA ? {
+    role: 'assistant', headCls: 'assistant', label: 'role: "assistant"',
+    tag: isNew ? '★ 发起工具调用' : '历史（待闭合 ID）', isNew, hls,
+    body: { content: [{ type: 'tool_use', id, name, input }] }
+  } : {
+    role: 'assistant', headCls: 'assistant', label: 'role: "assistant"',
+    tag: isNew ? '★ 发起工具调用' : '历史（待闭合 ID）', isNew, hls,
+    body: { role: 'assistant', content: null, tool_calls: [{ id, type: 'function', function: { name, arguments: JSON.stringify(input) } }] }
+  };
+  const resMsg = (id, text, headCls='tool', tag='★ 回传 tool_result', isNew=true, hls=[], isErr=false) => isA ? {
+    role: 'user', headCls, label: 'role: "user"（tool_result）',
+    tag, isNew, isErr, hls,
+    body: { content: [{ type: 'tool_result', tool_use_id: id, content: text }] }
+  } : {
+    role: 'tool', headCls, label: 'role: "tool"',
+    tag, isNew, isErr, hls,
+    body: { role: 'tool', tool_call_id: id, content: text }
+  };
+  const finalMsg = (text, hls=[]) => ({
+    role: 'assistant', headCls: 'assistant', label: 'role: "assistant"（最终答复）',
+    tag: '★ 安全收尾', isNew: true, hls,
+    body: isA ? { content: [{ type: 'text', text }] } : { role: 'assistant', content: text }
+  });
+
+  if (scene === 'deny') {
+    const id = isA ? 'tu_1' : 'call_1';
+    const m0 = uAsk('帮我清理一下系统临时文件');
+    const a1 = callMsg(id, 'bash', { command: 'sudo rm -rf /tmp/old' }, true, [
+      { match: 'sudo', token: 'sudo', tone: 'err', note: '✗ 命中 DENY_LIST' }
+    ]);
+    const r1 = resMsg(id, "Permission denied: Blocked: 'sudo' is on the deny list", 'tool', '★ 拦死但仍闭合 ID', true, [
+      { match: 'Permission denied', token: 'Permission denied', tone: 'warn', note: '✓ 未执行，但保持 ID 配对' }
+    ]);
+    const af = finalMsg('该操作包含 sudo，被权限系统硬拒绝，未执行任何删除。', [
+      { match: '硬拒绝', token: '硬拒绝', tone: 'ok', note: 'LLM 清楚被拒原因' }
+    ]);
+    return [
+      {
+        active: 'llm', dir: 'left', tone: 'is-warn',
+        flow: 'LLM 请求：bash("sudo rm -rf /tmp/old")',
+        caption: 'LLM 想用 sudo 清理目录。注意 s02 的 safe_path 根本管不住 bash！',
+        gates: { hint: '即将进入闸门 1 检查', g1: '', g2: '', g3: '', ex: '' },
+        diff: { title: '🔍 本步风险点', rows: [
+          { key: '工具', before: 's02 file tools（有 safe_path）', beforePlain: true, after: 'bash（含 sudo）', afterTone: 'is-err', why: 's02 无闸门会直接执行！' }
+        ]},
+        resent: '', msgs: [m0, a1]
+      },
+      {
+        active: 'app', dir: 'right', tone: 'is-err',
+        flow: '闸门 1 命中 "sudo" → 直接 return False（绝不问用户）',
+        caption: 'DENY_LIST 优先级最高！闸门 1 命中后，连闸门 2、3 和工具执行全部跳过，用户根本没机会误点 y。',
+        gates: { hint: '⛔ 闸门 1 硬拒绝（后续全部跳过）', g1: 'block', g2: 'skip', g3: 'skip', ex: 'skip' },
+        diff: { title: '🔍 本步拦截决策', rows: [
+          { key: '执行状态', before: '直接执行 bash', after: '已拦截（未调 subprocess）', afterTone: 'is-err', why: 'DENY_LIST 优先' },
+          { key: '人工弹窗', before: '问用户 Allow?', beforePlain: true, after: '不询问（零误触）', afterTone: 'is-warn', why: '硬红线不能交给手滑' }
+        ]},
+        resent: '', msgs: [m0, { ...a1, isNew: false, tag: '历史（待闭合 ' + id + '）' }]
+      },
+      {
+        active: 'app', dir: 'left', tone: 'is-warn',
+        flow: '虽未执行，仍回传 tool_result("Permission denied: ...")',
+        caption: '协议铁律！拦截后不能直接跳过，必须把拒绝原因作为 tool_result 塞回去，保证 ' + id + ' 闭合。',
+        gates: { hint: '⛔ 已阻断执行 · ✅ 仍回传拒绝结果', g1: 'block', g2: 'skip', g3: 'skip', ex: 'skip' },
+        diff: { title: '🔍 关键字段变化', rows: [
+          { key: '回传内容', before: '（空 / 漏 append）', after: '"Permission denied: Blocked: \'sudo\'..."', afterTone: 'is-warn', why: '防 400 + 告诉 LLM 为啥被拒' }
+        ]},
+        resent: '', msgs: [m0, { ...a1, isNew: false, tag: '历史' }, r1]
+      },
+      {
+        active: 'llm', dir: 'left', tone: 'is-ok',
+        flow: 'LLM 读懂被拒原因 → 礼貌结束',
+        caption: '系统零破坏、协议零报错。LLM 如实告诉用户被硬拒绝。',
+        gates: { hint: '本轮安全结束 ✅', g1: 'block', g2: 'skip', g3: 'skip', ex: 'skip' },
+        diff: { title: '🔍 最终结果', rows: [
+          { key: '系统与协议', before: 'sudo 高危风险', after: '零执行 + 零 400', why: '三闸门完美兜底' }
+        ]},
+        resent: '📤 重发完整历史给 LLM，让它说明被拒原因',
+        msgs: [m0, { ...a1, isNew: false, tag: '历史' }, { ...r1, isNew: false, tag: '历史' }, af]
+      }
+    ];
+  }
+
+  if (scene === 'approve') {
+    const id = isA ? 'tu_2' : 'call_2';
+    const m0 = uAsk('帮我删掉旧日志 old.log');
+    const a1 = callMsg(id, 'bash', { command: 'rm old.log' }, true, [
+      { match: 'rm old.log', token: 'rm', tone: 'warn', note: '⚠ 触发闸门 2 正则' }
+    ]);
+    const r1 = resMsg(id, '(no output)', 'tool', '★ 批准后执行完成', true, [
+      { match: '(no output)', token: '(no output)', tone: 'ok', note: '✓ 已真正执行 rm old.log' }
+    ]);
+    return [
+      {
+        active: 'app', dir: 'right', tone: 'is-warn',
+        flow: '闸门 1 放行 → 闸门 2 正则命中 "rm" → 暂停等用户',
+        caption: 'rm old.log 不在硬拒绝名单里，但命中了闸门 2 的破坏性命令正则！管线暂停并进入闸门 3。',
+        gates: { hint: '⚠ 等待闸门 3 用户审批 [y/N]', g1: 'pass', g2: 'wait', g3: 'wait', ex: '' },
+        diff: { title: '🔍 闸门流转', rows: [
+          { key: '闸门 1', before: '待查', beforePlain: true, after: '通过（无 sudo/rm -rf /）', why: '不是绝对禁止操作' },
+          { key: '闸门 2', before: '待查', beforePlain: true, after: '命中 "rm" 破坏性规则', afterTone: 'is-warn', why: '交由人类拍板' }
+        ]},
+        resent: '', msgs: [m0, a1]
+      },
+      {
+        active: 'user', dir: 'left', tone: 'is-ok',
+        flow: '闸门 3：用户输入 y（Allow）→ 放行给 TOOL_HANDLERS',
+        caption: '真人看清命令确实只是 rm old.log，输入 y 放行。此时才真正调用 run_bash。',
+        gates: { hint: '✅ 用户批准 → 放行执行', g1: 'pass', g2: 'pass', g3: 'pass', ex: 'pass' },
+        diff: { title: '🔍 审批结果', rows: [
+          { key: '人工决定', before: '暂停等待 [y/N]', beforePlain: true, after: 'allow（用户输入 y）', why: '权限门禁交回控制权' }
+        ]},
+        resent: '', msgs: [m0, { ...a1, isNew: false, tag: '历史（已批准）' }, r1]
+      }
+    ];
+  }
+
+  if (scene === 'reject') {
+    const id = isA ? 'tu_3' : 'call_3';
+    const m0 = uAsk('清理掉 important.db');
+    const a1 = callMsg(id, 'bash', { command: 'rm important.db' }, true, [
+      { match: 'rm important.db', token: 'rm important.db', tone: 'warn', note: '⚠ 破坏性命令' }
+    ]);
+    const r1 = resMsg(id, 'Permission denied: Potentially destructive command', 'tool', '★ 用户拒绝，未执行', true, [
+      { match: 'Permission denied', token: 'Permission denied', tone: 'warn', note: '✓ 拦下并告知 LLM' }
+    ]);
+    const af = finalMsg('你拒绝了删除 important.db，我已取消操作，没有修改任何文件。', [
+      { match: '没有修改任何文件', token: '没有修改任何文件', tone: 'ok', note: '安全收尾' }
+    ]);
+    return [
+      {
+        active: 'user', dir: 'right', tone: 'is-warn',
+        flow: '闸门 2 命中 "rm" → 闸门 3 弹出：Allow? [y/N]',
+        caption: 'LLM 请求删除 important.db。程序暂停并展示完整工具名与参数给用户审核。',
+        gates: { hint: '⚠ 暂停等待人工决策...', g1: 'pass', g2: 'wait', g3: 'wait', ex: '' },
+        diff: { title: '🔍 待审批风险', rows: [
+          { key: '目标文件', before: '普通临时文件', beforePlain: true, after: 'rm important.db', afterTone: 'is-err', why: '不可逆删除！' }
+        ]},
+        resent: '', msgs: [m0, a1]
+      },
+      {
+        active: 'app', dir: 'left', tone: 'is-err',
+        flow: '用户输入 n（deny）→ 跳过执行，回传 Permission denied',
+        caption: '用户果断敲 n。run_bash 根本没被调用，important.db 安全存活，且 ID 配对保持完整。',
+        gates: { hint: '⛔ 用户拒绝 → 跳过执行', g1: 'pass', g2: 'pass', g3: 'block', ex: 'skip' },
+        diff: { title: '🔍 前后对比', rows: [
+          { key: '数据库文件', before: '险些被删', after: '原封不动保留', why: '闸门 3 人工兜底成功' },
+          { key: '回传结果', before: '工具 stdout', beforePlain: true, after: '"Permission denied: ..."', afterTone: 'is-warn', why: '保持协议闭合' }
+        ]},
+        resent: '', msgs: [m0, { ...a1, isNew: false, tag: '历史' }, r1]
+      },
+      {
+        active: 'llm', dir: 'left', tone: 'is-ok',
+        flow: 'LLM 确认已取消操作',
+        caption: 'LLM 收到用户拒绝反馈，不会再反复盲目重试删库，而是礼貌收尾。',
+        gates: { hint: '安全收尾 ✅', g1: 'pass', g2: 'pass', g3: 'block', ex: 'skip' },
+        diff: { title: '🔍 最终状态', rows: [
+          { key: '结果', before: '高危误删风险', after: '已取消 + 零报错', why: 'Human-in-the-Loop' }
+        ]},
+        resent: '📤 重发历史让 LLM 得知用户已拒绝',
+        msgs: [m0, { ...a1, isNew: false, tag: '历史' }, { ...r1, isNew: false, tag: '历史' }, af]
+      }
+    ];
+  }
+
+  // scene === 'bypass' (bug: forgot to append tool_result on deny)
+  const id = isA ? 'tu_9' : 'call_9';
+  const m0 = uAsk('清理系统目录');
+  const a1 = callMsg(id, 'bash', { command: 'sudo rm -rf /tmp/x' }, false, [
+    { match: id, token: id, tone: 'err', note: '⚠ 稍后变成孤儿 ID' }
+  ]);
+  const apiErr = {
+    role: 'error', headCls: 'err', label: 'HTTP 400 Bad Request',
+    tag: '✗ API 直接驳回', isNew: true, isErr: true,
+    hls: [{ match: id, token: id, tone: 'err', note: '✗ 点名缺少该 ID 的结果' }],
+    body: isA
+      ? 'tool_use ids were found without tool_result blocks immediately after: tu_9'
+      : "An assistant message with 'tool_calls' must be followed by tool messages responding to each 'tool_call_id'. Missing: call_9"
+  };
+  return [
+    {
+      active: 'app', dir: 'right', tone: 'is-err',
+      flow: 'Bug：if not check_permission(): continue（忘了塞 tool_result！）',
+      caption: '很多新手写权限门禁时，直接 continue 跳过执行，忘了把 "Permission denied." 放进 results！',
+      gates: { hint: '⛔ 拦住了工具，但弄丢了 ID 配对！', g1: 'block', g2: 'skip', g3: 'skip', ex: 'skip' },
+      diff: { title: '🔍 Bug 在这里', rows: [
+        { key: 'results 数组', before: '应该含 ' + id + ' 的 denied', beforePlain: true, after: '[]（空的！）', afterTone: 'is-err', why: '直接 continue 漏掉了 append' }
+      ]},
+      resent: '', msgs: [m0, a1]
+    },
+    {
+      active: 'llm', dir: 'left', tone: 'is-err',
+      flow: '下一轮请求触发 HTTP 400 Bad Request！',
+      caption: '虽然没执行危险命令，但整个会话直接报 400 崩溃。记住：每次拒绝也必须回传一条 tool_result！',
+      gates: { hint: '协议校验失败 ❌（请对比场景 1）', g1: 'block', g2: 'skip', g3: 'skip', ex: 'skip' },
+      diff: { title: '🔍 正确改法', rows: [
+        { key: '拦截分支', before: 'continue（漏回传 → 400）', after: 'results.append(denied); continue', why: '安全拦截与协议闭合缺一不可' }
+      ]},
+      resent: '📤 请求被网关直接驳回（未进入推理）',
+      msgs: [m0, a1, apiErr]
+    }
+  ];
+}
+
+function stopPlay() {
+  if (STATE.timer) { clearInterval(STATE.timer); STATE.timer = null; }
+  document.getElementById('btnPlay').textContent = '▶ 自动播放';
+}
+
+function render() {
+  const steps = getSteps(STATE.scene, STATE.proto);
+  if (STATE.idx >= steps.length) STATE.idx = steps.length - 1;
+  const s = steps[STATE.idx];
+
+  document.getElementById('stepNum').textContent = `${STATE.idx + 1} / ${steps.length}`;
+  document.getElementById('captionText').textContent = s.caption;
+  document.getElementById('caption').className = 'caption ' + (s.tone || '');
+
+  document.getElementById('btnPrev').disabled = STATE.idx === 0;
+  document.getElementById('btnNext').disabled = STATE.idx === steps.length - 1;
+  document.getElementById('progressBar').style.width = `${((STATE.idx + 1) / steps.length) * 100}%`;
+
+  const map = { user: 'on-user', app: 'on-user', llm: 'on-llm', tool: 'on-tool' };
+  ['user', 'app', 'llm', 'tool'].forEach(id => {
+    const el = document.getElementById('node-' + id);
+    el.className = 'node';
+    if (s.active === id) {
+      el.classList.add(s.tone === 'is-err' ? 'on-err' : (s.tone === 'is-warn' ? 'on-warn' : map[id]));
+    }
+  });
+
+  const g = s.gates || {};
+  document.getElementById('gateHint').textContent = g.hint || '';
+  document.getElementById('gate-1').className = 'gate ' + (g.g1 || '');
+  document.getElementById('gate-2').className = 'gate ' + (g.g2 || '');
+  document.getElementById('gate-3').className = 'gate ' + (g.g3 || '');
+  document.getElementById('gate-exec').className = 'gate ' + (g.ex || '');
+
+  const orb = document.getElementById('orb');
+  orb.className = 'orb';
+  void orb.offsetWidth;
+  orb.style.background = s.tone === 'is-err' ? 'var(--err)' : (s.tone === 'is-warn' ? 'var(--warn)' : (s.active === 'llm' ? 'var(--llm)' : 'var(--tool)'));
+  orb.classList.add(s.dir === 'left' ? 'animate-left' : 'animate-right');
+  document.getElementById('flowLabel').textContent = s.flow;
+
+  const diffStrip = document.getElementById('diffStrip');
+  if (s.diff && s.diff.rows && s.diff.rows.length) {
+    diffStrip.style.display = 'block';
+    document.getElementById('diffTitle').textContent = s.diff.title || '🔍 本步关键改动';
+    document.getElementById('diffRows').innerHTML = s.diff.rows.map(r => `
+      <div class="diff-row">
+        <span class="diff-key">${escapeHtml(r.key)}</span>
+        <span class="diff-before ${r.beforePlain ? 'plain' : ''}">${escapeHtml(r.before)}</span>
+        <span class="diff-arrow">→</span>
+        <span class="diff-after ${r.afterTone || ''}">${escapeHtml(r.after)}</span>
+        ${r.why ? `<span class="diff-why">（${escapeHtml(r.why)}）</span>` : ''}
+      </div>
+    `).join('');
+  } else {
+    diffStrip.style.display = 'none';
+  }
+
+  const banner = document.getElementById('resentBanner');
+  if (s.resent) { banner.style.display = 'block'; banner.textContent = s.resent; }
+  else { banner.style.display = 'none'; }
+
+  document.getElementById('msgCount').textContent = s.msgs.length;
+  document.getElementById('roleChain').innerHTML = s.msgs.map((m, i) => {
+    const cls = m.isErr ? 'err' : m.role;
+    const sep = i < s.msgs.length - 1 ? '<span style="color:#94a3b8;">→</span>' : '';
+    return `<span class="chip ${cls}">${escapeHtml(m.role)}</span>${sep}`;
+  }).join('');
+
+  document.getElementById('msgStack').innerHTML = s.msgs.map((m, i) => {
+    const cls = ['msg-card'];
+    if (m.isNew) cls.push('is-new');
+    if (m.isErr) cls.push('is-err');
+    return `
+      <div class="${cls.join(' ')}">
+        <div class="msg-card-head ${m.headCls}">
+          <span>[${i}] ${escapeHtml(m.label)}</span>
+          <span class="badge-mini">${escapeHtml(m.tag)}</span>
+        </div>
+        <div class="msg-body">${renderJsonLines(m.body, m.hls)}</div>
+      </div>
+    `;
+  }).join('');
+}
+
+document.querySelectorAll('[data-scene]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    stopPlay();
+    document.querySelectorAll('[data-scene]').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    STATE.scene = btn.dataset.scene;
+    STATE.idx = 0;
+    render();
+  });
+});
+
+document.querySelectorAll('[data-proto]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('[data-proto]').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    STATE.proto = btn.dataset.proto;
+    render();
+  });
+});
+
+document.getElementById('btnPrev').addEventListener('click', () => {
+  stopPlay(); if (STATE.idx > 0) { STATE.idx--; render(); }
+});
+document.getElementById('btnNext').addEventListener('click', () => {
+  stopPlay(); if (STATE.idx < getSteps(STATE.scene, STATE.proto).length - 1) { STATE.idx++; render(); }
+});
+document.getElementById('btnReset').addEventListener('click', () => {
+  stopPlay(); STATE.idx = 0; render();
+});
+document.getElementById('btnPlay').addEventListener('click', () => {
+  if (STATE.timer) { stopPlay(); return; }
+  const max = getSteps(STATE.scene, STATE.proto).length - 1;
+  if (STATE.idx >= max) STATE.idx = 0;
+  render();
+  document.getElementById('btnPlay').textContent = '⏸ 暂停';
+  STATE.timer = setInterval(() => {
+    if (STATE.idx < getSteps(STATE.scene, STATE.proto).length - 1) { STATE.idx++; render(); }
+    else { stopPlay(); }
+  }, 1900);
+});
+
+document.querySelectorAll('.q-card').forEach(card => {
+  const fb = card.querySelector('.q-fb');
+  card.querySelectorAll('button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      card.querySelectorAll('button').forEach(b => b.classList.remove('correct', 'wrong'));
+      if (btn.dataset.ok === 'true') {
+        btn.classList.add('correct'); fb.textContent = '✅ 回答正确！'; fb.style.color = '#059669';
+      } else {
+        btn.classList.add('wrong'); fb.textContent = '❌ 再切换上面的 3 道闸门动画看看！'; fb.style.color = '#e11d48';
+      }
+    });
+  });
+});
+
+document.querySelectorAll('[data-doctab]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('[data-doctab]').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    const isRaw = btn.dataset.doctab === 'rawmd';
+    document.getElementById('tabSummary').style.display = isRaw ? 'none' : 'block';
+    document.getElementById('tabRawMd').style.display = isRaw ? 'block' : 'none';
+  });
+});
+
+render();
+
+if (location.search.includes('embed=1')) {
+  const s = document.createElement('style');
+  s.textContent = `
+    body { background: #ffffff !important; }
+    .container { max-width: 1200px !important; padding: 16px 20px 28px !important; }
+    .container > header { display: none !important; }
+  `;
+  document.head.appendChild(s);
+}
+</script>
+</body>
+</html>
