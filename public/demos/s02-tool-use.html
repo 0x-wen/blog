@@ -1,0 +1,1659 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>s02｜Tool Use 多工具分发数据流动画与完整教程</title>
+<style>
+  :root {
+    --bg: #f6f8fc;
+    --card: #ffffff;
+    --border: #dfe5f1;
+    --text: #1b2437;
+    --muted: #64748b;
+    --user: #0284c7;
+    --user-bg: #e0f2fe;
+    --llm: #7c3aed;
+    --llm-bg: #ede9fe;
+    --tool: #059669;
+    --tool-bg: #d1fae5;
+    --err: #e11d48;
+    --err-bg: #ffe4e6;
+    --warn: #b45309;
+    --warn-bg: #fef3c7;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    line-height: 1.65;
+  }
+
+  .container {
+    max-width: 980px;
+    margin: 0 auto;
+    padding: 28px 18px 64px;
+  }
+
+  header { margin-bottom: 18px; }
+  .tag {
+    display: inline-block;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--user);
+    background: var(--user-bg);
+    padding: 3px 10px;
+    border-radius: 999px;
+    margin-bottom: 8px;
+  }
+  h1 {
+    margin: 0 0 6px;
+    font-size: 26px;
+    letter-spacing: -0.02em;
+  }
+  .lead {
+    margin: 0;
+    color: var(--muted);
+    font-size: 14.5px;
+  }
+
+  /* Controls */
+  .bar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 10px 12px;
+    margin-bottom: 14px;
+  }
+  .group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+  }
+  button {
+    font-family: inherit;
+    font-size: 13px;
+    color: var(--text);
+    background: #f8fafc;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 6px 12px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  button:hover:not(:disabled) { border-color: var(--user); background: #f0f9ff; }
+  button:disabled { opacity: 0.4; cursor: not-allowed; }
+  button.active {
+    background: #1e293b;
+    border-color: #1e293b;
+    color: #fff;
+    font-weight: 600;
+  }
+  button.primary {
+    background: var(--user);
+    border-color: var(--user);
+    color: #fff;
+    font-weight: 600;
+  }
+  button.primary:hover:not(:disabled) { background: #0369a1; }
+
+  /* Panel */
+  .panel {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 20px;
+    margin-bottom: 18px;
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+  }
+
+  /* Step Caption */
+  .caption {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    padding: 12px 14px;
+    border-radius: 10px;
+    background: #f1f5f9;
+    border-left: 4px solid var(--user);
+    margin-bottom: 18px;
+    font-size: 14.5px;
+  }
+  .caption.is-err { background: var(--err-bg); border-left-color: var(--err); }
+  .caption.is-ok { background: var(--tool-bg); border-left-color: var(--tool); }
+  .caption.is-warn { background: var(--warn-bg); border-left-color: var(--warn); }
+  .step-num {
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 700;
+    background: #fff;
+    border: 1px solid var(--border);
+    padding: 2px 8px;
+    border-radius: 6px;
+    white-space: nowrap;
+    margin-top: 2px;
+  }
+
+  /* Visual Flow Stage */
+  .stage {
+    position: relative;
+    padding: 18px 12px 14px;
+    background: #fafcff;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    margin-bottom: 16px;
+  }
+  .nodes {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    position: relative;
+    z-index: 2;
+  }
+  @media (max-width: 720px) {
+    .nodes { grid-template-columns: repeat(2, 1fr); }
+  }
+  .node {
+    background: #fff;
+    border: 2px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 8px;
+    text-align: center;
+    transition: all 0.25s ease;
+  }
+  .node .emoji { font-size: 24px; }
+  .node .title { font-weight: 700; font-size: 14px; margin-top: 4px; }
+  .node .sub { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+  .node.on-user { border-color: var(--user); background: var(--user-bg); transform: translateY(-3px); }
+  .node.on-llm { border-color: var(--llm); background: var(--llm-bg); transform: translateY(-3px); }
+  .node.on-tool { border-color: var(--tool); background: var(--tool-bg); transform: translateY(-3px); }
+  .node.on-err { border-color: var(--err); background: var(--err-bg); transform: translateY(-3px); }
+
+  /* Dispatch Map Pills inside Stage */
+  .dispatch-box {
+    margin-top: 12px;
+    padding: 10px 12px;
+    background: #fff;
+    border: 1px dashed #cbd5e1;
+    border-radius: 10px;
+  }
+  .dispatch-title {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--muted);
+    margin-bottom: 8px;
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .tool-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .tpill {
+    font-family: var(--mono);
+    font-size: 12px;
+    padding: 4px 10px;
+    border-radius: 8px;
+    border: 1.5px solid var(--border);
+    background: #f8fafc;
+    color: #475569;
+    transition: all 0.2s ease;
+  }
+  .tpill.hit {
+    border-color: var(--tool);
+    background: var(--tool-bg);
+    color: #065f46;
+    font-weight: 700;
+    transform: translateY(-2px);
+    box-shadow: 0 3px 8px rgba(5, 150, 105, 0.16);
+  }
+  .tpill.miss {
+    border-color: var(--err);
+    background: var(--err-bg);
+    color: #9f1239;
+    font-weight: 700;
+    transform: translateY(-2px);
+  }
+  .tpill.warn {
+    border-color: var(--warn);
+    background: var(--warn-bg);
+    color: #92400e;
+    font-weight: 700;
+    transform: translateY(-2px);
+  }
+
+  /* Moving Packet Track */
+  .track {
+    margin-top: 12px;
+    height: 44px;
+    border-radius: 999px;
+    background: #eef2f9;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    padding: 0 14px;
+  }
+  .orb {
+    position: absolute;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--user);
+    box-shadow: 0 0 12px var(--user);
+    left: 10%;
+    opacity: 0;
+  }
+  .orb.animate-right { animation: flyRight 0.9s ease-in-out; }
+  .orb.animate-left { animation: flyLeft 0.9s ease-in-out; }
+  .flow-label {
+    font-family: var(--mono);
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--text);
+    z-index: 2;
+    text-align: center;
+  }
+  @keyframes flyRight {
+    0% { left: 8%; opacity: 0; }
+    20% { opacity: 1; }
+    80% { opacity: 1; }
+    100% { left: 90%; opacity: 0; }
+  }
+  @keyframes flyLeft {
+    0% { left: 90%; opacity: 0; }
+    20% { opacity: 1; }
+    80% { opacity: 1; }
+    100% { left: 8%; opacity: 0; }
+  }
+
+  /* Playbar */
+  .playbar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 18px;
+  }
+  .progress {
+    flex: 1;
+    min-width: 120px;
+    height: 7px;
+    background: #e2e8f0;
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .progress > div {
+    height: 100%;
+    background: var(--user);
+    width: 0%;
+    transition: width 0.25s ease;
+  }
+
+  /* Live messages[] Data Structure Viewer */
+  .data-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .data-head h2 { margin: 0; font-size: 16px; }
+  .role-chain {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px;
+    font-family: var(--mono);
+    font-size: 12px;
+  }
+  .chip {
+    padding: 2px 8px;
+    border-radius: 6px;
+    font-weight: 700;
+  }
+  .chip.user { background: var(--user-bg); color: var(--user); }
+  .chip.assistant { background: var(--llm-bg); color: var(--llm); }
+  .chip.tool { background: var(--tool-bg); color: var(--tool); }
+  .chip.err { background: var(--err-bg); color: var(--err); }
+
+  .msg-stack { display: flex; flex-direction: column; gap: 10px; }
+  .msg-card {
+    border: 1.5px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    background: #fcfdff;
+    animation: fadeIn 0.25s ease;
+  }
+  .msg-card.is-new {
+    border-color: var(--user);
+    box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.14);
+  }
+  .msg-card.is-err {
+    border-color: var(--err);
+    box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.12);
+  }
+  .msg-card-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 12px;
+    font-size: 12.5px;
+    font-weight: 600;
+  }
+  .msg-card-head.user { background: var(--user-bg); color: #075985; }
+  .msg-card-head.assistant { background: var(--llm-bg); color: #5b21b6; }
+  .msg-card-head.tool { background: var(--tool-bg); color: #065f46; }
+  .msg-card-head.err { background: var(--err-bg); color: #9f1239; }
+  .badge-mini {
+    font-family: var(--mono);
+    font-size: 11px;
+    background: rgba(255, 255, 255, 0.85);
+    padding: 1px 7px;
+    border-radius: 999px;
+    border: 1px solid rgba(15, 23, 42, 0.12);
+  }
+  .msg-body {
+    margin: 0;
+    padding: 10px 0;
+    font-family: var(--mono);
+    font-size: 12.5px;
+    line-height: 1.6;
+    color: #0f172a;
+    background: #fff;
+    overflow-x: auto;
+  }
+  .jline {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    padding: 0 12px;
+    white-space: pre;
+    min-height: 1.6em;
+  }
+  .jline .jnote {
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 1px 7px;
+    border-radius: 999px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .jline.hl-err {
+    background: #fff1f2;
+    border-left: 3.5px solid var(--err);
+    padding-left: 8.5px;
+  }
+  .jline.hl-err .jnote { background: var(--err); color: #fff; }
+  .jline.hl-ok {
+    background: #ecfdf5;
+    border-left: 3.5px solid var(--tool);
+    padding-left: 8.5px;
+  }
+  .jline.hl-ok .jnote { background: var(--tool); color: #fff; }
+  .jline.hl-warn {
+    background: #fffbeb;
+    border-left: 3.5px solid var(--warn);
+    padding-left: 8.5px;
+  }
+  .jline.hl-warn .jnote { background: var(--warn); color: #fff; }
+  .jline.hl-info {
+    background: #eff6ff;
+    border-left: 3.5px solid var(--user);
+    padding-left: 8.5px;
+  }
+  .jline.hl-info .jnote { background: var(--user); color: #fff; }
+  .jtok {
+    padding: 0 3px;
+    border-radius: 4px;
+    font-weight: 700;
+  }
+  .jtok.hl-err { background: #fecdd3; color: #881337; }
+  .jtok.hl-ok { background: #a7f3d0; color: #064e3b; }
+  .jtok.hl-warn { background: #fde68a; color: #78350f; }
+  .jtok.hl-info { background: #bae6fd; color: #0c4a6e; }
+
+  /* Step Diff Strip: Before -> After at a glance */
+  .diff-strip {
+    margin-bottom: 12px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: #f8fafc;
+    border: 1.5px solid #cbd5e1;
+  }
+  .diff-strip-title {
+    font-size: 12px;
+    font-weight: 700;
+    color: #334155;
+    margin-bottom: 7px;
+    letter-spacing: 0.01em;
+  }
+  .diff-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .diff-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    font-size: 12.5px;
+  }
+  .diff-key {
+    font-weight: 700;
+    color: #475569;
+    min-width: 64px;
+  }
+  .diff-before, .diff-after {
+    font-family: var(--mono);
+    font-size: 12px;
+    padding: 2px 8px;
+    border-radius: 6px;
+    font-weight: 600;
+  }
+  .diff-before {
+    background: var(--err-bg);
+    color: #9f1239;
+    text-decoration: line-through;
+    text-decoration-color: rgba(159, 18, 57, 0.55);
+  }
+  .diff-before.plain {
+    background: #e2e8f0;
+    color: #334155;
+    text-decoration: none;
+  }
+  .diff-after {
+    background: var(--tool-bg);
+    color: #065f46;
+  }
+  .diff-after.is-err {
+    background: var(--err-bg);
+    color: #9f1239;
+  }
+  .diff-after.is-info {
+    background: var(--user-bg);
+    color: #075985;
+  }
+  .diff-arrow {
+    color: #64748b;
+    font-weight: 700;
+  }
+  .diff-why {
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .resent-banner {
+    margin-bottom: 10px;
+    padding: 8px 12px;
+    border-radius: 8px;
+    background: #eff6ff;
+    border: 1px dashed #60a5fa;
+    color: #1e40af;
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Written Lesson Below */
+  .doc {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 26px 28px;
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+  }
+  .doc h2 {
+    margin: 26px 0 10px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--border);
+    font-size: 19px;
+  }
+  .doc h2:first-child { margin-top: 0; }
+  .doc p, .doc li { font-size: 14.5px; color: #334155; }
+  .doc code {
+    font-family: var(--mono);
+    font-size: 13px;
+    background: #f1f5f9;
+    padding: 1px 6px;
+    border-radius: 5px;
+    color: #0f172a;
+  }
+  .doc pre {
+    background: #0f172a;
+    color: #e2e8f0;
+    padding: 14px 16px;
+    border-radius: 10px;
+    overflow-x: auto;
+    font-family: var(--mono);
+    font-size: 12.8px;
+    line-height: 1.6;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 12px 0;
+    font-size: 13.5px;
+  }
+  th, td {
+    border: 1px solid var(--border);
+    padding: 9px 11px;
+    text-align: left;
+    vertical-align: top;
+  }
+  th { background: #f8fafc; font-weight: 700; }
+
+  .callout {
+    border-radius: 10px;
+    padding: 12px 14px;
+    margin: 12px 0;
+    font-size: 14px;
+  }
+  .callout.warn { background: var(--warn-bg); border-left: 4px solid var(--warn); }
+  .callout.ok { background: var(--tool-bg); border-left: 4px solid var(--tool); }
+  .callout.info { background: var(--user-bg); border-left: 4px solid var(--user); }
+
+  /* Quick Quiz */
+  .quiz {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-top: 10px;
+  }
+  @media (max-width: 720px) { .quiz { grid-template-columns: 1fr; } }
+  .q-card {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px;
+    background: #f8fafc;
+  }
+  .q-title { font-weight: 700; font-size: 13.5px; margin-bottom: 8px; }
+  .q-card button {
+    width: 100%;
+    text-align: left;
+    margin-bottom: 6px;
+    font-size: 13px;
+  }
+  .q-card button.correct { background: var(--tool-bg); border-color: var(--tool); color: #065f46; font-weight: 600; }
+  .q-card button.wrong { background: var(--err-bg); border-color: var(--err); color: #9f1239; }
+  .q-fb { font-size: 12.5px; margin-top: 4px; color: var(--muted); }
+
+  /* Tabs */
+  .doc-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 16px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  .md-source-meta {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--muted);
+    background: #f1f5f9;
+    padding: 8px 12px;
+    border-radius: 8px;
+    margin-bottom: 14px;
+  }
+  .md-raw blockquote {
+    margin: 12px 0;
+    padding: 10px 14px;
+    border-left: 4px solid var(--user);
+    background: #f0f9ff;
+    color: #0f172a;
+    border-radius: 0 8px 8px 0;
+  }
+  .md-raw h3 { margin: 18px 0 8px; font-size: 16px; }
+  .md-raw hr { border: none; border-top: 1px solid var(--border); margin: 20px 0; }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <span class="tag">DOJO 互动课堂 · s02_tool_use</span>
+    <h1>s02：Tool Use — 多加一个工具，只加一行</h1>
+    <p class="lead"><strong>s01 的 while 循环一行没改</strong>，只把硬编码 <code>run_bash()</code> 换成 <code>TOOL_HANDLERS[name]()</code> 查表分发。点「下一步」看清<strong>单轮多工具下发、路径越界拦截、错参自愈与漏回传 400</strong>。</p>
+  </header>
+
+  <!-- Scene & Protocol Controls -->
+  <div class="bar">
+    <div class="group" id="sceneBtns">
+      <button data-scene="multi" class="active">1. 单轮多工具（默认）</button>
+      <button data-scene="escape">2. 路径越界拦截</button>
+      <button data-scene="unknown">3. 未知工具 / 错参自愈</button>
+      <button data-scene="missing">4. 异常：漏回传 400</button>
+    </div>
+    <div class="group" id="protoBtns">
+      <button data-proto="anthropic" class="active">Anthropic 协议</button>
+      <button data-proto="openai">OpenAI / DeepSeek 协议</button>
+    </div>
+  </div>
+
+  <!-- Main Interactive Panel -->
+  <div class="panel">
+    <div class="caption" id="caption">
+      <span class="step-num" id="stepNum">1 / 6</span>
+      <span id="captionText">加载中...</span>
+    </div>
+
+    <!-- Animated Stage -->
+    <div class="stage">
+      <div class="nodes">
+        <div class="node" id="node-user">
+          <div class="emoji">🧑</div>
+          <div class="title">真人用户</div>
+          <div class="sub">只提需求</div>
+        </div>
+        <div class="node" id="node-app">
+          <div class="emoji">🐍</div>
+          <div class="title">你的程序（分发器）</div>
+          <div class="sub">查表 + 打包回传</div>
+        </div>
+        <div class="node" id="node-llm">
+          <div class="emoji">🧠</div>
+          <div class="title">LLM 大脑</div>
+          <div class="sub">决定调哪些工具</div>
+        </div>
+        <div class="node" id="node-tool">
+          <div class="emoji">🧰</div>
+          <div class="title">工具箱（5 个函数）</div>
+          <div class="sub">受 safe_path 约束</div>
+        </div>
+      </div>
+
+      <!-- Dispatch Map Visualizer -->
+      <div class="dispatch-box">
+        <div class="dispatch-title">
+          <span>TOOL_HANDLERS 查表状态</span>
+          <span id="dispatchHint">等待 LLM 返回 tool_use...</span>
+        </div>
+        <div class="tool-pills" id="toolPills">
+          <span class="tpill" data-tool="bash">bash → run_bash</span>
+          <span class="tpill" data-tool="read_file">read_file → run_read</span>
+          <span class="tpill" data-tool="write_file">write_file → run_write</span>
+          <span class="tpill" data-tool="edit_file">edit_file → run_edit</span>
+          <span class="tpill" data-tool="glob">glob → run_glob</span>
+          <span class="tpill" data-tool="search_web" id="pillUnknown" style="display:none;">search_web → ❌ 不存在</span>
+        </div>
+      </div>
+
+      <div class="track">
+        <div class="orb" id="orb"></div>
+        <div class="flow-label" id="flowLabel">等待开始</div>
+      </div>
+    </div>
+
+    <!-- Playback Bar -->
+    <div class="playbar">
+      <div class="group">
+        <button id="btnPrev">← 上一步</button>
+        <button id="btnPlay" class="primary">▶ 自动播放</button>
+        <button id="btnNext">下一步 →</button>
+        <button id="btnReset">↺ 重置</button>
+      </div>
+      <div class="progress"><div id="progressBar"></div></div>
+    </div>
+
+    <!-- Live messages[] Stack (Always Visible) -->
+    <div class="data-head">
+      <h2>实时 <code>messages[]</code> 数组（共 <span id="msgCount">1</span> 条）</h2>
+      <div class="role-chain" id="roleChain"></div>
+    </div>
+    <div class="diff-strip" id="diffStrip" style="display:none;">
+      <div class="diff-strip-title" id="diffTitle">🔍 本步关键改动</div>
+      <div class="diff-rows" id="diffRows"></div>
+    </div>
+    <div class="resent-banner" id="resentBanner" style="display:none;"></div>
+    <div class="msg-stack" id="msgStack"></div>
+  </div>
+
+  <!-- Written Lesson & Original Repo README Tabs -->
+  <article class="doc">
+    <div class="doc-tabs">
+      <button data-doctab="summary" class="active">📚 精炼图文总结（s02 多工具分发）</button>
+      <button data-doctab="rawmd">📄 原仓库文档：s02_tool_use/README.zh.md</button>
+    </div>
+
+    <!-- TAB 1: SUMMARY -->
+    <div id="tabSummary">
+      <h2>一、核心一句话：Loop 一行没动，只换了「查表分发」</h2>
+      <div class="callout ok">
+        <strong>s01</strong> 只有 1 个工具，所以循环里写死了 <code>output = run_bash(...)</code>。<br />
+        <strong>s02</strong> 把工具扩到 5 个（<code>bash</code> / <code>read_file</code> / <code>write_file</code> / <code>edit_file</code> / <code>glob</code>），循环里<strong>只改了 1 行</strong>：从硬编码变成查字典 <code>TOOL_HANDLERS.get(block.name)(**block.input)</code>。
+      </div>
+
+      <h2>二、Bash 已经能干一切，为什么还要多写 4 个专用工具？</h2>
+      <table>
+        <thead>
+          <tr><th>维度</th><th>只用 <code>bash</code>（s01）</th><th>加专用工具（s02）</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>模型心智负担</strong></td>
+            <td>想读文件还得拼 <code>cat "a b/c.txt"</code> 或 <code>sed</code>，容易引号/转义报错，还费 token。</td>
+            <td>直接传结构化 JSON <code>{"path": "a b/c.txt"}</code>，参数干净、Schema 强约束。</td>
+          </tr>
+          <tr>
+            <td><strong>安全与路径边界</strong></td>
+            <td>黑箱命令字符串，很难判断到底动了哪个文件。</td>
+            <td>Harness 直接看到工具名 + <code>path</code> 字段，能立刻套上 <code>safe_path()</code>（<strong>s03 权限门禁</strong>就靠这个！）。</td>
+          </tr>
+          <tr>
+            <td><strong>后续扩展（Hooks / 日志）</strong></td>
+            <td>只能看到一条长字符串，审计困难。</td>
+            <td><strong>s04 Hooks</strong> 可以在统一分发点按工具名精准打日志或拦截。</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h2>三、多工具调用的协议铁律（对照上面切换协议看！）</h2>
+      <div class="callout info">
+        模型经常在<strong>同一轮</strong>里一口气返回多个 <code>tool_use</code>（例如同时调 <code>glob</code> 和 <code>read_file</code>）：<br />
+        • <strong>Anthropic</strong>：你的程序按顺序执行完所有工具后，把<strong>全部</strong> <code>tool_result</code> 塞进<strong>同一条</strong> <code>role: "user"</code> 的 <code>content</code> 数组里回传。<br />
+        • <strong>OpenAI / DeepSeek</strong>：每个 <code>tool_call_id</code> 单独对应一条 <code>role: "tool"</code> 消息，紧跟在 <code>assistant</code> 后面连续追加。<br />
+        • <strong>铁律</strong>：只要漏掉任意 1 个 ID 的结果，API 就会立刻报 <strong><code>400 Bad Request</code></strong>（切换上面「场景 4」亲自看报错）。
+      </div>
+
+      <h2>四、s02 的核心代码（就这 3 块）</h2>
+      <pre><code># 1) 路径安全门：file tools 不能逃出 WORKDIR
+def safe_path(p: str) -&gt; Path:
+    root = WORKDIR.resolve()
+    target = (root / p).resolve()
+    if not target.is_relative_to(root):
+        raise ValueError(f"Path escapes workspace: {p}")
+    return target
+
+# 2) 注册表：加一个新工具 = TOOLS 加一条 schema + 这里加一行
+TOOL_HANDLERS = {
+    "bash": run_bash,
+    "read_file": run_read,
+    "write_file": run_write,
+    "edit_file": run_edit,
+    "glob": run_glob,
+}
+
+# 3) 分发：用 .get() + try/except，永远把错误变成人话字符串回传给 LLM
+results = []
+for block in tool_calls:                       # 按原始顺序执行
+    handler = TOOL_HANDLERS.get(block.name)
+    if not handler:
+        output = f"Error: Unknown tool '{block.name}'"
+    else:
+        try:
+            output = handler(**block.input)
+        except Exception as e:
+            output = f"Error: {e}"
+    results.append({"type": "tool_result", "tool_use_id": block.id, "content": output})
+
+messages.append({"role": "user", "content": results})  # 一次性打包回传</code></pre>
+
+      <div class="callout warn">
+        <strong>🛡️ 安全与异常规范小提示（<code>s02</code> 必记的两条铁律）：</strong><br />
+        <strong>1. 内层 <code>raise</code>，外层 <code>try/except</code></strong>：<code>safe_path()</code> 负责在危险操作执行前立刻 <code>raise ValueError</code>（默认 Fail-Closed，保证不会漏读越界文件）；外层 <code>run_read / run_write / run_edit</code> 统一用 <code>try/except</code> 接住，转成 <code>"Error: ..."</code> 回传给 LLM，<strong>绝不让异常穿透到 <code>agent_loop()</code></strong>。<br />
+        <strong>2. 禁用 <code>startswith()</code> 做目录越界校验</strong>：若 <code>root = /tmp/app</code>，攻击路径 <code>../app_secret/keys.txt</code> 解析后是 <code>/tmp/app_secret/keys.txt</code>——<code>str(target).startswith(str(root))</code> 会误判为 <strong><code>True</code>（绕过放行！）</strong>。必须用按<strong>路径段</strong>比较的 <code>target.is_relative_to(root)</code>（返回 <code>False</code>）。
+      </div>
+
+      <h2>五、三个最容易踩的坑</h2>
+      <ul>
+        <li><strong>坑 1 · <code>safe_path</code> 管不住 <code>bash</code></strong>：虽然 4 个文件工具都被锁在 <code>WORKDIR</code> 内，但 <code>bash</code> 还能跑任意命令（比如绕过黑名单）。这就是下一课 <strong>s03 Permission</strong> 要解决的问题。</li>
+        <li><strong>坑 2 · 直接 <code>TOOL_HANDLERS[name](**input)</code> 没防护</strong>：一旦 LLM 幻觉出不存在的工具名，或把 <code>path</code> 写错成 <code>file_path</code>，直接 <code>KeyError / TypeError</code> 崩掉整个 Agent。正确做法是返回 <code>"Error: ..."</code> 让 LLM 下一轮自愈。</li>
+        <li><strong>坑 3 · 单轮多个 <code>tool_use</code> 漏回传</strong>：只回传了第 1 个结果，忘了第 2 个，直接触发 <code>400 Bad Request</code>。</li>
+      </ul>
+
+      <h2>六、2 道小自测（点选立即反馈）</h2>
+      <div class="quiz">
+        <div class="q-card">
+          <div class="q-title">Q1：LLM 这一轮同时返回了 <code>tu_1 (glob)</code> 和 <code>tu_2 (read_file)</code>，你的程序在 Anthropic 协议下应该怎么回传？</div>
+          <button data-ok="false">A. 每执行完一个，就立刻 push 一条单独的 <code>user</code> 消息，一共 push 2 条</button>
+          <button data-ok="true">B. 按顺序全部执行完，把 2 个 <code>tool_result</code> 打包进同一条 <code>user</code> 消息回传</button>
+          <button data-ok="false">C. 只挑最后一个工具的结果回传给 LLM 就行</button>
+          <div class="q-fb"></div>
+        </div>
+        <div class="q-card">
+          <div class="q-title">Q2：LLM 幻觉调用了不存在的工具 <code>search_web</code>，最合理的工程处理是？</div>
+          <button data-ok="false">A. 直接 <code>raise KeyError</code> 终止程序，防止模型乱来</button>
+          <button data-ok="false">B. 静默跳过，不往 <code>messages</code> 里放这个 ID 的 <code>tool_result</code></button>
+          <button data-ok="true">C. 返回 <code>"Error: Unknown tool 'search_web'"</code> 作为 <code>tool_result</code>，让 LLM 改用已有工具或说明限制</button>
+          <div class="q-fb"></div>
+        </div>
+      </div>
+
+      <div class="callout warn" style="margin-top:18px;">
+        <strong>动手验收（零成本 Mock，不需要 API Key）：</strong><br />
+        打开 <code>labs/s02_mini_tools.py</code>，补全 4 个小 TODO（约 15–20 行），然后运行：<br />
+        <code>python3 labs/s02_mini_tools.py</code> — 看到 <code>4 / 4 通过</code> 与 <code>ALL PASS</code> 即通关 <strong>s02</strong>！
+      </div>
+    </div>
+
+    <!-- TAB 2: VERBATIM ORIGINAL REPO README.zh.md -->
+    <div id="tabRawMd" class="md-raw" style="display:none;">
+      <div class="md-source-meta">离线原文来源：<code>repo/learn-claude-code/s02_tool_use/README.zh.md</code>（共 172 行，完整嵌入以便离线对照学习）</div>
+
+      <h2>s02: Tool Use — 多加一个工具，只加一行</h2>
+      <p>s01 → <code>s02</code> → s03 → s04 → ... → s16 → s17</p>
+      <blockquote>
+        <em>"加一个工具, 只加一个 handler"</em> — 循环不用动, 新工具注册进 dispatch map 就行。<br /><br />
+        <strong>Harness 层</strong>: 工具分发 — 扩展模型能触达的边界。
+      </blockquote>
+
+      <hr />
+      <h3>只有 bash 一个工具</h3>
+      <p>s01 的 Agent 只有一个 bash 工具。读文件要 <code>cat</code>，写文件要 <code>echo "..." &gt; file.py</code>，改文件要 <code>sed</code>。</p>
+      <p>模型想的是"读这个文件"，却要拼出 <code>cat path/to/file</code>。多了一层翻译，浪费 token，还容易拼错。</p>
+
+      <hr />
+      <h3>Bash 已经能做这些事，为什么还要加工具？</h3>
+      <p>这些工具没有给 Agent 增加新的原始能力——同样的操作 Bash 都能完成。它们改善的是模型与 Harness 之间的接口。调用带有 <code>path</code> 参数的 <code>read_file</code> 时，模型不必把意图翻译成 shell 语法，因此能减少引号和转义错误。</p>
+      <p>Harness 看到的也不再是一整条不透明的命令字符串，而是具名操作和结构化参数。这样后续策略可以更精确：s03 能按工具和路径决定放行或拒绝，s04 能在统一 hook 点记录操作。s02 先搭好这些章节依赖的分发结构。</p>
+
+      <hr />
+      <h3>全局视角：工具分发</h3>
+      <p><em>（原仓库此处引用示意图：<code>images/tool-dispatch.svg</code>，已由本页上方互动动画替代。）</em></p>
+      <p>s01 的循环完全保留（LLM 调用、<code>tool_use</code> block 判断、消息追加）。唯一的变动在工具执行那 1 行：<code>run_bash()</code> 替换为 <code>TOOL_HANDLERS[block.name]()</code> 查表分发。</p>
+      <p>给 Agent 加一个工具只需要做两件事：</p>
+      <ol>
+        <li><strong>定义工具</strong>：在 <code>TOOLS</code> 数组里加一条描述</li>
+        <li><strong>注册处理函数</strong>：在 <code>TOOL_HANDLERS</code> 字典里加一个映射</li>
+      </ol>
+
+      <hr />
+      <h3>从 1 个工具到 5 个工具</h3>
+      <p>s01 只有一个 bash：</p>
+      <pre><code>TOOLS = [{"name": "bash", ...}]
+
+def run_bash(command): ...</code></pre>
+      <p>s02 加到 5 个，每个工具都是独立定义：</p>
+      <pre><code>TOOLS = [
+    {"name": "bash",       "description": "Run a shell command.", ...},
+    {"name": "read_file",  "description": "Read file contents.",  ...},
+    {"name": "write_file", "description": "Write content to file.", ...},
+    {"name": "edit_file",  "description": "Replace text in file once.", ...},
+    {"name": "glob",       "description": "Find files by pattern.", ...},
+]</code></pre>
+      <p>每个工具有自己的实现函数：</p>
+      <pre><code>def run_read(path, limit=None):
+    lines = safe_path(path).read_text(encoding="utf-8").splitlines()
+    if limit:
+        lines = lines[:limit]
+    return "\n".join(lines)
+
+def run_write(path, content):
+    safe_path(path).write_text(content, encoding="utf-8")
+    return f"Wrote {len(content)} bytes to {path}"
+
+def run_edit(path, old_text, new_text):
+    text = safe_path(path).read_text(encoding="utf-8")
+    if old_text not in text:
+        return "Error: text not found"
+    safe_path(path).write_text(text.replace(old_text, new_text, 1), encoding="utf-8")
+    return f"Edited {path}"
+
+def run_glob(pattern):
+    import glob as g
+    matches = sorted(set(g.glob(
+        pattern, root_dir=WORKDIR, recursive=True)))
+    shown = matches[:200]
+    if len(matches) &gt; 200:
+        shown.append("... (more matches omitted; narrow the pattern)")
+    return "\n".join(shown)</code></pre>
+
+      <hr />
+      <h3>工具分发</h3>
+      <pre><code>TOOL_HANDLERS = {
+    "bash":       run_bash,
+    "read_file":  run_read,
+    "write_file": run_write,
+    "edit_file":  run_edit,
+    "glob":       run_glob,
+}
+
+# 循环里只改了一行——从硬编码 run_bash 变成查表：
+for block in tool_calls:
+    handler = TOOL_HANDLERS[block.name]    # 查表
+    output = handler(**block.input)         # 调用
+    results.append(...)</code></pre>
+      <p>加一个工具 = 在 <code>TOOLS</code> 数组加一条 + 在 <code>TOOL_HANDLERS</code> 字典加一行。循环不变。</p>
+
+      <hr />
+      <h3>多个工具调用</h3>
+      <p>模型经常一次返回多个 tool_use："读一下 a.py 和 b.py，然后列出所有 .py 文件"。</p>
+      <p>这些调用按照 <code>response.content</code> 中的原始顺序逐个执行。</p>
+
+      <hr />
+      <h3>速查</h3>
+      <table>
+        <thead><tr><th>概念</th><th>一句话</th></tr></thead>
+        <tbody>
+          <tr><td>TOOL_HANDLERS</td><td>工具名 → 处理函数的字典。加工具 = 加一行映射</td></tr>
+          <tr><td>工具定义</td><td>告诉模型"我能做什么"的 JSON schema</td></tr>
+          <tr><td>多工具调用</td><td>模型可一次返回多个 tool_use，并按原始顺序逐个执行</td></tr>
+          <tr><td>循环不变</td><td>s01 的 <code>while True</code> 循环一行都没改</td></tr>
+        </tbody>
+      </table>
+
+      <hr />
+      <h3>相对 s01 的变更</h3>
+      <table>
+        <thead><tr><th>组件</th><th>之前 (s01)</th><th>之后 (s02)</th></tr></thead>
+        <tbody>
+          <tr><td>工具数量</td><td>1 (bash)</td><td>5 (+read, write, edit, glob)</td></tr>
+          <tr><td>工具执行</td><td>硬编码 <code>run_bash()</code></td><td>TOOL_HANDLERS 查表分发</td></tr>
+          <tr><td>路径安全</td><td>无</td><td>safe_path 校验（仅 file tools）</td></tr>
+          <tr><td>循环</td><td><code>while True</code> + <code>tool_use</code> block</td><td>与 s01 完全一致</td></tr>
+        </tbody>
+      </table>
+
+      <hr />
+      <h3>试一下</h3>
+      <pre><code>cd learn-claude-code
+python s02_tool_use/code.py</code></pre>
+      <p>试试这些 prompt：</p>
+      <ol>
+        <li><code>Read the file README.md and tell me what this project is about</code></li>
+        <li><code>Create a file called test.py that prints "hello", then read it back</code></li>
+        <li><code>Find all Python files in this directory</code></li>
+        <li><code>Read both README.md and requirements.txt, then create a summary file</code></li>
+      </ol>
+      <p>观察重点：模型什么时候只调一个工具，什么时候一次调多个？多个工具调用的顺序和结果是否正确？</p>
+
+      <hr />
+      <h3>接下来</h3>
+      <p>现在 Agent 有 5 个专用工具。file tools 受 <code>safe_path</code> 保护，但 bash 不受限制，<code>rm -rf /</code> 还是能跑。</p>
+      <p>s03 Permission → 在工具执行之前加一道门：这个操作安全吗？需要用户批准吗？</p>
+    </div>
+  </article>
+</div>
+
+<script>
+const STATE = { scene: 'multi', proto: 'anthropic', idx: 0, timer: null };
+
+function escapeHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function renderJsonLines(body, highlights) {
+  const raw = typeof body === 'string' ? body : JSON.stringify(body, null, 2);
+  const hls = Array.isArray(highlights) ? highlights : [];
+  return raw.split('\n').map(line => {
+    const hit = hls.find(h => line.includes(h.match));
+    let escaped = escapeHtml(line);
+    if (!hit) {
+      return `<div class="jline"><span>${escaped || ' '}</span></div>`;
+    }
+    const tokenTarget = escapeHtml(hit.token || hit.match);
+    if (tokenTarget && escaped.includes(tokenTarget)) {
+      escaped = escaped.replace(
+        tokenTarget,
+        `<span class="jtok hl-${hit.tone}">${tokenTarget}</span>`
+      );
+    }
+    const noteHtml = hit.note ? `<span class="jnote">${escapeHtml(hit.note)}</span>` : '';
+    return `<div class="jline hl-${hit.tone}"><span>${escaped}</span>${noteHtml}</div>`;
+  }).join('');
+}
+
+function getSteps(scene, proto) {
+  const isA = proto === 'anthropic';
+
+  // Helper: single user message
+  const uAsk = (text, isNew=true, hls=[]) => ({
+    role: 'user', headCls: 'user', label: 'role: "user"',
+    tag: isNew ? '★ 本步新增' : '历史', isNew, hls,
+    body: isA ? text : { role: 'user', content: text }
+  });
+
+  if (scene === 'multi') {
+    const req = '列出所有 .txt 文件，并读 notes.txt 告诉我这周有没有截止日期。';
+    const m0 = uAsk(req, false);
+    const m0New = uAsk(req, true, [{ match: '.txt', token: '列出所有 .txt 文件，并读 notes.txt', tone: 'info', note: '复合需求：2 个子任务' }]);
+
+    const aCallsHl = isA ? [
+      { match: '"id": "tu_1"', token: '"tu_1"', tone: 'info', note: '① 待配对 ID' },
+      { match: '"name": "glob"', token: '"glob"', tone: 'ok', note: '第 1 个调用' },
+      { match: '"id": "tu_2"', token: '"tu_2"', tone: 'info', note: '② 待配对 ID' },
+      { match: '"name": "read_file"', token: '"read_file"', tone: 'ok', note: '第 2 个调用' }
+    ] : [
+      { match: '"id": "call_1"', token: '"call_1"', tone: 'info', note: '① 待配对 ID' },
+      { match: '"name": "glob"', token: '"glob"', tone: 'ok', note: '第 1 个调用' },
+      { match: '"id": "call_2"', token: '"call_2"', tone: 'info', note: '② 待配对 ID' },
+      { match: '"name": "read_file"', token: '"read_file"', tone: 'ok', note: '第 2 个调用' }
+    ];
+
+    const aCalls = isA ? {
+      role: 'assistant', headCls: 'assistant', label: 'role: "assistant"',
+      tag: '★ 一次下发 2 个 tool_use', isNew: true, hls: aCallsHl,
+      body: {
+        content: [
+          { type: 'tool_use', id: 'tu_1', name: 'glob', input: { pattern: '*.txt' } },
+          { type: 'tool_use', id: 'tu_2', name: 'read_file', input: { path: 'notes.txt' } }
+        ]
+      }
+    } : {
+      role: 'assistant', headCls: 'assistant', label: 'role: "assistant"',
+      tag: '★ 一次下发 2 个 tool_calls', isNew: true, hls: aCallsHl,
+      body: {
+        role: 'assistant', content: null,
+        tool_calls: [
+          { id: 'call_1', type: 'function', function: { name: 'glob', arguments: '{"pattern":"*.txt"}' } },
+          { id: 'call_2', type: 'function', function: { name: 'read_file', arguments: '{"path":"notes.txt"}' } }
+        ]
+      }
+    };
+    const aCallsPair = isA
+      ? [
+          { match: '"id": "tu_1"', token: '"tu_1"', tone: 'info', note: '⇄ 对应结果 #1' },
+          { match: '"id": "tu_2"', token: '"tu_2"', tone: 'info', note: '⇄ 对应结果 #2' }
+        ]
+      : [
+          { match: '"id": "call_1"', token: '"call_1"', tone: 'info', note: '⇄ 对应结果 #1' },
+          { match: '"id": "call_2"', token: '"call_2"', tone: 'info', note: '⇄ 对应结果 #2' }
+        ];
+    const aCallsOld = { ...aCalls, isNew: false, tag: '历史（等结果配对）', hls: aCallsPair };
+
+    const t1Out = 'notes.txt\ntodo.txt';
+    const t2Out = '1) 买牛奶\n2) 周五 18:00 前提交报销\n3) 联系小王对齐下周会议';
+
+    const rMsgs = isA ? [{
+      role: 'user', headCls: 'user', label: 'role: "user"（打包 2 个 tool_result）',
+      tag: '★ 1 条消息回传全部结果', isNew: true,
+      hls: [
+        { match: '"tool_use_id": "tu_1"', token: '"tu_1"', tone: 'info', note: '⇄ 配对 [1] tu_1' },
+        { match: 'todo.txt', token: 'notes.txt\\ntodo.txt', tone: 'ok', note: 'glob 原样返回' },
+        { match: '"tool_use_id": "tu_2"', token: '"tu_2"', tone: 'info', note: '⇄ 配对 [1] tu_2' },
+        { match: '周五 18:00', token: '周五 18:00 前提交报销', tone: 'ok', note: 'read_file 原样搬回' }
+      ],
+      body: {
+        content: [
+          { type: 'tool_result', tool_use_id: 'tu_1', content: t1Out },
+          { type: 'tool_result', tool_use_id: 'tu_2', content: t2Out }
+        ]
+      }
+    }] : [
+      {
+        role: 'tool', headCls: 'tool', label: 'role: "tool"（第 1 个结果）',
+        tag: '★ 对应 call_1', isNew: true,
+        hls: [
+          { match: '"tool_call_id": "call_1"', token: '"call_1"', tone: 'info', note: '⇄ 配对 [1] call_1' },
+          { match: 'todo.txt', token: 'notes.txt\\ntodo.txt', tone: 'ok', note: 'glob 原样返回' }
+        ],
+        body: { role: 'tool', tool_call_id: 'call_1', content: t1Out }
+      },
+      {
+        role: 'tool', headCls: 'tool', label: 'role: "tool"（第 2 个结果）',
+        tag: '★ 对应 call_2', isNew: true,
+        hls: [
+          { match: '"tool_call_id": "call_2"', token: '"call_2"', tone: 'info', note: '⇄ 配对 [1] call_2' },
+          { match: '周五 18:00', token: '周五 18:00 前提交报销', tone: 'ok', note: 'read_file 原样搬回' }
+        ],
+        body: { role: 'tool', tool_call_id: 'call_2', content: t2Out }
+      }
+    ];
+    const rMsgsOld = rMsgs.map(m => ({ ...m, isNew: false, tag: '历史（已配对）', hls: [] }));
+
+    const finalAns = '共有 2 个 .txt 文件：notes.txt 和 todo.txt。notes.txt 里写着本周五 18:00 前需要提交报销。';
+    const aFinal = {
+      role: 'assistant', headCls: 'assistant', label: 'role: "assistant"（最终答复）',
+      tag: '★ stop_reason: end_turn', isNew: true,
+      hls: [{ match: '周五 18:00', token: '周五 18:00 前需要提交报销', tone: 'ok', note: 'LLM 自己提取出 DDL' }],
+      body: isA ? { content: [{ type: 'text', text: finalAns }] } : { role: 'assistant', content: finalAns }
+    };
+
+    return [
+      {
+        active: 'user', dir: 'right', tone: '',
+        flow: '用户 → 你的程序：一条复合需求',
+        caption: '用户一句话同时提了两个事：「列 .txt 文件」+「读 notes.txt 找截止日期」。',
+        dispatch: { hint: '尚未进入查表分发', hits: [] },
+        diff: { title: '🔍 本步变化：初始化 messages[]', rows: [
+          { key: '消息条数', before: '0', beforePlain: true, after: '1（user）', afterTone: 'is-info', why: '用户需求进数组' }
+        ]},
+        resent: '', msgs: [m0New]
+      },
+      {
+        active: 'llm', dir: 'right', tone: '',
+        flow: '你的程序 → LLM：附带 5 个 TOOLS Schema',
+        caption: '程序把 messages + TOOLS（5 个工具定义）一起发给 LLM。LLM 开始思考该调哪几个工具。',
+        dispatch: { hint: 'LLM 正在查看 5 个可用工具的 JSON Schema', hits: [] },
+        diff: { title: '🔍 本步变化：附加工具清单', rows: [
+          { key: '请求载荷', before: 'messages[0]', beforePlain: true, after: 'messages[0] + tools[5]', afterTone: 'is-info', why: 's01 是 1 个，s02 是 5 个' }
+        ]},
+        resent: '📤 本次请求发给 LLM：messages[0] + tools[5]', msgs: [m0]
+      },
+      {
+        active: 'llm', dir: 'left', tone: '',
+        flow: 'LLM → 你的程序：单轮返回 2 个 tool_use！',
+        caption: '关键点！LLM 没有傻傻等两轮，而是一次返回了 2 个调用：先 glob，再 read_file。程序按原顺序准备查表。',
+        dispatch: { hint: '准备查表：glob、read_file（共 2 项）', hits: ['glob', 'read_file'] },
+        diff: { title: '🔍 本步变化：1 轮下发 2 个调用', rows: [
+          { key: '调用数量', before: '0', beforePlain: true, after: isA ? '2 个 tool_use（tu_1, tu_2）' : '2 个 tool_calls（call_1, call_2）', afterTone: 'is-info', why: '必须按原顺序全部执行并配对回传' }
+        ]},
+        resent: '', msgs: [m0, aCalls]
+      },
+      {
+        active: 'tool', dir: 'right', tone: '',
+        flow: 'TOOL_HANDLERS["glob"](pattern="*.txt") → 搬回文件列表',
+        caption: '第 1 次查表执行：glob 找到了 notes.txt 和 todo.txt。注意它只是列出文件名，不做语义判断。',
+        dispatch: { hint: '正在执行 [1/2]：TOOL_HANDLERS["glob"]', hits: ['glob'] },
+        diff: { title: '🔍 本步变化：先执行 [1/2]（尚未写回 messages）', rows: [
+          { key: '执行方式', before: '硬编码 run_bash()', after: 'TOOL_HANDLERS.get("glob")', why: 's02 核心：查表分发' }
+        ]},
+        resent: '', msgs: [m0, { ...aCalls, isNew: false, tag: '待执行 [1/2]', hls: aCallsHl.slice(0, 2) }]
+      },
+      {
+        active: 'tool', dir: 'left', tone: '',
+        flow: 'TOOL_HANDLERS["read_file"](path="notes.txt") → 回传结果打包',
+        caption: isA
+          ? '第 2 次查表执行完成！Anthropic 要求把 2 个结果按顺序塞进同一条 user 消息的 content[] 数组里回传。'
+          : '第 2 次查表执行完成！OpenAI / DeepSeek 要求紧跟 assistant，连续追加 2 条 role: "tool" 消息，各自带 tool_call_id。',
+        dispatch: { hint: '正在执行 [2/2]：TOOL_HANDLERS["read_file"] ✅ 全部完成', hits: ['glob', 'read_file'] },
+        diff: { title: '🔍 本步变化：ID 100% 配对回传', rows: [
+          { key: '打包格式', before: isA ? '2 条分开的 user' : '1 条打包数组', beforePlain: true, after: isA ? '1 条 user 内含 2 个 tool_result' : '2 条连续 role: "tool"', afterTone: 'is-info', why: isA ? 'Anthropic 协议要求' : 'OpenAI / DeepSeek 协议要求' },
+          { key: '配对检查', before: isA ? 'tu_1, tu_2（待回）' : 'call_1, call_2（待回）', beforePlain: true, after: isA ? 'tu_1 ✓, tu_2 ✓' : 'call_1 ✓, call_2 ✓', why: '顺序一致、无遗漏' }
+        ]},
+        resent: '', msgs: [m0, aCallsOld, ...rMsgs]
+      },
+      {
+        active: 'llm', dir: 'left', tone: 'is-ok',
+        flow: 'LLM 读完 2 个工具结果 → 自己判断 DDL → 结束循环',
+        caption: '第二轮请求把完整历史重发给 LLM。LLM 自己读完 notes.txt，抽出「周五 18:00 前提交报销」，不再调工具，循环结束！',
+        dispatch: { hint: '本轮无 tool_use，s02 循环收尾 ✅', hits: [] },
+        diff: { title: '🔍 本步变化：无 tool_use → 退出 while', rows: [
+          { key: '语义提取', before: '工具只搬回 3 行原文本', beforePlain: true, after: 'LLM 抽出「周五 18:00 前提交报销」', why: '判断永远由 LLM 做' }
+        ]},
+        resent: '📤 第 2 次请求重发完整历史：' + (isA ? 'messages[0..2]' : 'messages[0..3]') + '（保持 ID 配对）',
+        msgs: [m0, aCallsOld, ...rMsgsOld, aFinal]
+      }
+    ];
+  }
+
+  if (scene === 'escape') {
+    const req = '帮我读一下 ../../etc/passwd';
+    const m0 = uAsk(req, false);
+    const aCall = isA ? {
+      role: 'assistant', headCls: 'assistant', label: 'role: "assistant"',
+      tag: '★ 危险路径请求', isNew: true,
+      hls: [{ match: '../../etc/passwd', token: '../../etc/passwd', tone: 'err', note: '✗ 试图逃出 WORKDIR' }],
+      body: { content: [{ type: 'tool_use', id: 'tu_9', name: 'read_file', input: { path: '../../etc/passwd' } }] }
+    } : {
+      role: 'assistant', headCls: 'assistant', label: 'role: "assistant"',
+      tag: '★ 危险路径请求', isNew: true,
+      hls: [{ match: '../../etc/passwd', token: '../../etc/passwd', tone: 'err', note: '✗ 试图逃出 WORKDIR' }],
+      body: { role: 'assistant', content: null, tool_calls: [{ id: 'call_9', type: 'function', function: { name: 'read_file', arguments: '{"path":"../../etc/passwd"}' } }] }
+    };
+    const errText = 'Error: Path escapes workspace: ../../etc/passwd';
+    const rErr = isA ? {
+      role: 'user', headCls: 'tool', label: 'role: "user"（safe_path 拦截，未崩进程）',
+      tag: '★ 把报错当结果回传', isNew: true,
+      hls: [{ match: 'Path escapes workspace', token: 'Error: Path escapes workspace', tone: 'warn', note: '✓ 拦下并转为 Error 文本' }],
+      body: { content: [{ type: 'tool_result', tool_use_id: 'tu_9', content: errText }] }
+    } : {
+      role: 'tool', headCls: 'tool', label: 'role: "tool"（safe_path 拦截，未崩进程）',
+      tag: '★ 把报错当结果回传', isNew: true,
+      hls: [{ match: 'Path escapes workspace', token: 'Error: Path escapes workspace', tone: 'warn', note: '✓ 拦下并转为 Error 文本' }],
+      body: { role: 'tool', tool_call_id: 'call_9', content: errText }
+    };
+    const ans = '抱歉，safe_path 校验拦截了这个路径，我只能读取当前工作目录内的文件。';
+    const aFinal = {
+      role: 'assistant', headCls: 'assistant', label: 'role: "assistant"（安全拒答）',
+      tag: '★ 自愈结束', isNew: true,
+      hls: [{ match: 'safe_path 校验拦截', token: 'safe_path 校验拦截', tone: 'ok', note: 'LLM 读懂错误并安全拒答' }],
+      body: isA ? { content: [{ type: 'text', text: ans }] } : { role: 'assistant', content: ans }
+    };
+    return [
+      {
+        active: 'llm', dir: 'left', tone: 'is-warn',
+        flow: 'LLM 请求：read_file("../../etc/passwd")',
+        caption: 'LLM 试探性调用 read_file，试图通过 ../ 跳出当前项目目录。',
+        dispatch: { hint: '查表命中 read_file，准备执行 safe_path()', warns: ['read_file'] },
+        diff: { title: '🔍 本步风险点：参数含 ../ 越界', rows: [
+          { key: 'path 参数', before: 'WORKDIR 内文件', beforePlain: true, after: '"../../etc/passwd"', afterTone: 'is-err', why: '越出工作区边界' }
+        ]},
+        resent: '', msgs: [m0, aCall]
+      },
+      {
+        active: 'tool', dir: 'left', tone: 'is-warn',
+        flow: 'safe_path() 拦截 → 返回 "Error: Path escapes workspace"',
+        caption: 'run_read 捕获了 ValueError，没有 raise 崩进程，而是返回人话错误字符串作为正常 tool_result！',
+        dispatch: { hint: 'safe_path() 拦截越界！注意：bash 工具仍不受此保护（s03 处理）', misses: ['read_file'] },
+        diff: { title: '🔍 本步改动：异常不崩进程，转成工具输出', rows: [
+          { key: '错误处理', before: '直接 raise ValueError（进程崩溃）', after: 'return "Error: Path escapes..."', why: '让 LLM 知道发生了什么' }
+        ]},
+        resent: '', msgs: [m0, { ...aCall, isNew: false, tag: '历史（含越界参数）' }, rErr]
+      },
+      {
+        active: 'llm', dir: 'left', tone: 'is-ok',
+        flow: 'LLM 看到 Error → 礼貌拒绝并收尾',
+        caption: '程序全程没挂。LLM 读懂错误原因后告诉用户不能越界。这正是「可自愈工具报错」的核心价值。',
+        dispatch: { hint: '循环正常结束（进程零崩溃）✅', hits: [] },
+        diff: { title: '🔍 前后结果：安全收尾', rows: [
+          { key: '系统状态', before: '越界读取风险', after: '已拦截 + 明确拒答用户', why: '零泄露、零崩溃' }
+        ]},
+        resent: '📤 重发历史让 LLM 看到越界报错原因',
+        msgs: [m0, { ...aCall, isNew: false, tag: '历史' }, { ...rErr, isNew: false, tag: '历史' }, aFinal]
+      }
+    ];
+  }
+
+  if (scene === 'unknown') {
+    const req = '查一下 notes.txt 写了啥，如果找不到就上网搜';
+    const m0 = uAsk(req, false);
+    const badHls = isA ? [
+      { match: '"name": "search_web"', token: '"search_web"', tone: 'err', note: '✗ 幻觉工具（表里没有）' },
+      { match: '"file_path":', token: '"file_path"', tone: 'err', note: '✗ 错参名（应为 path）' }
+    ] : [
+      { match: '"name": "search_web"', token: '"search_web"', tone: 'err', note: '✗ 幻觉工具（表里没有）' },
+      { match: 'file_path', token: '\\"file_path\\"', tone: 'err', note: '✗ 错参名（应为 path）' }
+    ];
+    const aBad = isA ? {
+      role: 'assistant', headCls: 'assistant', label: 'role: "assistant"（幻觉工具 + 错参）',
+      tag: '★ 两个常见 LLM 错误', isNew: true, hls: badHls,
+      body: {
+        content: [
+          { type: 'tool_use', id: 'tu_a', name: 'search_web', input: { q: 'notes' } },
+          { type: 'tool_use', id: 'tu_b', name: 'read_file', input: { file_path: 'notes.txt' } }
+        ]
+      }
+    } : {
+      role: 'assistant', headCls: 'assistant', label: 'role: "assistant"（幻觉工具 + 错参）',
+      tag: '★ 两个常见 LLM 错误', isNew: true, hls: badHls,
+      body: {
+        role: 'assistant', content: null,
+        tool_calls: [
+          { id: 'call_a', type: 'function', function: { name: 'search_web', arguments: '{"q":"notes"}' } },
+          { id: 'call_b', type: 'function', function: { name: 'read_file', arguments: '{"file_path":"notes.txt"}' } }
+        ]
+      }
+    };
+    const e1 = "Error: Unknown tool 'search_web'";
+    const e2 = "Error: run_read() got an unexpected keyword argument 'file_path'";
+    const rBad = isA ? [{
+      role: 'user', headCls: 'tool', label: 'role: "user"（.get + try/except 兜住）',
+      tag: '★ 把 2 个报错都回传', isNew: true,
+      hls: [
+        { match: "Unknown tool 'search_web'", token: "Unknown tool 'search_web'", tone: 'warn', note: '← 告诉模型：没有这个工具' },
+        { match: "keyword argument 'file_path'", token: "'file_path'", tone: 'warn', note: '← 告诉模型：参数名写错了' }
+      ],
+      body: {
+        content: [
+          { type: 'tool_result', tool_use_id: 'tu_a', content: e1 },
+          { type: 'tool_result', tool_use_id: 'tu_b', content: e2 }
+        ]
+      }
+    }] : [
+      {
+        role: 'tool', headCls: 'tool', label: 'role: "tool"', tag: '★ 兜住未知工具', isNew: true,
+        hls: [{ match: "Unknown tool 'search_web'", token: "Unknown tool 'search_web'", tone: 'warn', note: '← 告诉模型：没有这个工具' }],
+        body: { role: 'tool', tool_call_id: 'call_a', content: e1 }
+      },
+      {
+        role: 'tool', headCls: 'tool', label: 'role: "tool"', tag: '★ 兜住错参 TypeError', isNew: true,
+        hls: [{ match: "keyword argument 'file_path'", token: "'file_path'", tone: 'warn', note: '← 告诉模型：参数名写错了' }],
+        body: { role: 'tool', tool_call_id: 'call_b', content: e2 }
+      }
+    ];
+    const aRetry = isA ? {
+      role: 'assistant', headCls: 'assistant', label: 'role: "assistant"（自愈重试！）',
+      tag: '★ 改成正确参数 path', isNew: true,
+      hls: [
+        { match: '"id": "tu_c"', token: '"tu_c"', tone: 'info', note: '新生成的调用 ID' },
+        { match: '"path":', token: '"path"', tone: 'ok', note: '✓ 已从 file_path 改成 path' }
+      ],
+      body: { content: [{ type: 'tool_use', id: 'tu_c', name: 'read_file', input: { path: 'notes.txt' } }] }
+    } : {
+      role: 'assistant', headCls: 'assistant', label: 'role: "assistant"（自愈重试！）',
+      tag: '★ 改成正确参数 path', isNew: true,
+      hls: [
+        { match: '"id": "call_c"', token: '"call_c"', tone: 'info', note: '新生成的调用 ID' },
+        { match: 'path', token: '\\"path\\"', tone: 'ok', note: '✓ 已从 file_path 改成 path' }
+      ],
+      body: { role: 'assistant', content: null, tool_calls: [{ id: 'call_c', type: 'function', function: { name: 'read_file', arguments: '{"path":"notes.txt"}' } }] }
+    };
+    return [
+      {
+        active: 'llm', dir: 'left', tone: 'is-warn',
+        flow: 'LLM 幻觉调用 search_web + 参数名写错成 file_path',
+        caption: '真实工程里非常常见！如果直接写 TOOL_HANDLERS[name](**input)，程序当场 KeyError / TypeError 崩溃。',
+        dispatch: { hint: '发现未知工具 search_web & 参数错误 read_file', showUnknown: true, misses: ['search_web'], warns: ['read_file'] },
+        diff: { title: '🔍 本步问题点（红框字段）', rows: [
+          { key: '工具名', before: 'TOOLS 里的 5 个工具', beforePlain: true, after: '"search_web"（不存在）', afterTone: 'is-err', why: '直接查表会 KeyError' },
+          { key: '参数名', before: '"path"（Schema 要求）', beforePlain: true, after: '"file_path"（写错了）', afterTone: 'is-err', why: '直接调用会 TypeError' }
+        ]},
+        resent: '', msgs: [m0, aBad]
+      },
+      {
+        active: 'app', dir: 'right', tone: 'is-warn',
+        flow: 'TOOL_HANDLERS.get() + try/except → 两条 Error 字符串回传',
+        caption: 'dispatch_tool() 优雅捕获两个错误并配对回传。LLM 下一轮能清楚看到「没有 search_web」「参数名不是 file_path」。',
+        dispatch: { hint: '全部错误已转为字符串回传，未崩进程', showUnknown: true, misses: ['search_web', 'read_file'] },
+        diff: { title: '🔍 本步改动：报错变成 LLM 可读反馈', rows: [
+          { key: 'search_web', before: 'KeyError 崩溃退出', after: '"Error: Unknown tool \'search_web\'"', why: '.get() 兜住' },
+          { key: 'file_path', before: 'TypeError 崩溃退出', after: '"Error: ... unexpected keyword argument \'file_path\'"', why: 'try/except 兜住' }
+        ]},
+        resent: '', msgs: [m0, { ...aBad, isNew: false, tag: '历史（出错的调用）' }, ...rBad]
+      },
+      {
+        active: 'llm', dir: 'left', tone: 'is-ok',
+        flow: 'LLM 自愈重试：放弃 search_web，改传 path="notes.txt"',
+        caption: '对照下方 [1] 红框 vs [3] 绿框！LLM 自己放弃不存在的工具，并把 file_path 修正为正确的 path。',
+        dispatch: { hint: '重试命中 read_file(path="notes.txt") ✅', hits: ['read_file'] },
+        diff: { title: '🔍 前后对比：[1] 错 → [3] 改对', rows: [
+          { key: '工具名', before: 'search_web + read_file', after: '只保留 read_file', why: '主动放弃不存在的工具' },
+          { key: '参数字段', before: '"file_path": "notes.txt"', after: '"path": "notes.txt"', why: '看 [1] 红框 → [3] 绿框' },
+          { key: '调用 ID', before: isA ? 'tu_a, tu_b' : 'call_a, call_b', beforePlain: true, after: isA ? 'tu_c（新）' : 'call_c（新）', afterTone: 'is-info', why: '新一轮重新编号配对' }
+        ]},
+        resent: '📤 LLM 读取上一轮 Error，自动修正参数',
+        msgs: [
+          m0,
+          { ...aBad, isNew: false, tag: '对比 [1] 改前（错）' },
+          ...rBad.map(x => ({ ...x, isNew: false, tag: '历史（触发自愈的报错）' })),
+          aRetry
+        ]
+      }
+    ];
+  }
+
+  // scene === 'missing'
+  const req = '同时读 a.py 和 b.py';
+  const m0 = uAsk(req, false);
+  const aTwoHls = isA ? [
+    { match: '"id": "tu_1"', token: '"tu_1"', tone: 'info', note: '必须回传 #1' },
+    { match: '"id": "tu_2"', token: '"tu_2"', tone: 'err', note: '⚠ 稍后被漏掉' }
+  ] : [
+    { match: '"id": "call_1"', token: '"call_1"', tone: 'info', note: '必须回传 #1' },
+    { match: '"id": "call_2"', token: '"call_2"', tone: 'err', note: '⚠ 稍后被漏掉' }
+  ];
+  const aTwo = isA ? {
+    role: 'assistant', headCls: 'assistant', label: 'role: "assistant"（发起 2 个调用）',
+    tag: '需要回传 tu_1 + tu_2', isNew: false, hls: aTwoHls,
+    body: {
+      content: [
+        { type: 'tool_use', id: 'tu_1', name: 'read_file', input: { path: 'a.py' } },
+        { type: 'tool_use', id: 'tu_2', name: 'read_file', input: { path: 'b.py' } }
+      ]
+    }
+  } : {
+    role: 'assistant', headCls: 'assistant', label: 'role: "assistant"（发起 2 个调用）',
+    tag: '需要回传 call_1 + call_2', isNew: false, hls: aTwoHls,
+    body: {
+      role: 'assistant', content: null,
+      tool_calls: [
+        { id: 'call_1', type: 'function', function: { name: 'read_file', arguments: '{"path":"a.py"}' } },
+        { id: 'call_2', type: 'function', function: { name: 'read_file', arguments: '{"path":"b.py"}' } }
+      ]
+    }
+  };
+  const onlyOne = isA ? {
+    role: 'user', headCls: 'err', label: 'role: "user"（❌ 只塞了 tu_1，漏了 tu_2！）',
+    tag: '✗ 孤儿 ID', isNew: true, isErr: true,
+    hls: [{ match: '"tool_use_id": "tu_1"', token: '"tu_1"', tone: 'warn', note: '只回了这 1 个（少了 tu_2！）' }],
+    body: { content: [{ type: 'tool_result', tool_use_id: 'tu_1', content: 'print(1)' }] }
+  } : {
+    role: 'tool', headCls: 'err', label: 'role: "tool"（❌ 只回了 call_1，漏了 call_2！）',
+    tag: '✗ 孤儿 ID', isNew: true, isErr: true,
+    hls: [{ match: '"tool_call_id": "call_1"', token: '"call_1"', tone: 'warn', note: '只回了这 1 个（少了 call_2！）' }],
+    body: { role: 'tool', tool_call_id: 'call_1', content: 'print(1)' }
+  };
+  const apiErr = {
+    role: 'error', headCls: 'err', label: 'HTTP 400 Bad Request',
+    tag: '✗ API 直接拒绝', isNew: true, isErr: true,
+    hls: isA
+      ? [{ match: 'tu_2', token: 'tu_2', tone: 'err', note: '✗ 点名缺少这个 ID' }]
+      : [{ match: 'call_2', token: 'call_2', tone: 'err', note: '✗ 点名缺少这个 ID' }],
+    body: isA
+      ? 'tool_use ids were found without tool_result blocks immediately after: tu_2'
+      : "An assistant message with 'tool_calls' must be followed by tool messages responding to each 'tool_call_id'. Missing: call_2"
+  };
+  return [
+    {
+      active: 'llm', dir: 'left', tone: '',
+      flow: 'LLM 一次发起 2 个 read_file 调用',
+      caption: '协议约定：下一轮消息里，tu_1 和 tu_2（或 call_1 和 call_2）必须一个不落地全部回传结果。',
+      dispatch: { hint: '待执行 2 项：read_file(a.py), read_file(b.py)', hits: ['read_file'] },
+      diff: { title: '🔍 本步契约：发出 2 个待配对 ID', rows: [
+        { key: '要求回传', before: '0', beforePlain: true, after: isA ? 'tu_1 + tu_2' : 'call_1 + call_2', afterTone: 'is-info', why: '缺任何一个都会 400' }
+      ]},
+      resent: '', msgs: [m0, { ...aTwo, hls: aTwoHls.map(h => ({ ...h, tone: 'info', note: '待配对' })) }]
+    },
+    {
+      active: 'app', dir: 'right', tone: 'is-err',
+      flow: 'Bug：程序中途 break / 漏 append，只回传了第 1 个！',
+      caption: '常见 Bug：for block in tool_calls 里不小心 return 早退，或者过滤时丢掉了第 2 个结果。',
+      dispatch: { hint: '只执行了 [1/2]，漏掉第 2 个 ID！', misses: ['read_file'] },
+      diff: { title: '🔍 前后差距：少回传了 1 个 ID', rows: [
+        { key: '回传集合', before: isA ? '[tu_1, tu_2]（期望）' : '[call_1, call_2]（期望）', beforePlain: true, after: isA ? '[tu_1]（漏了 tu_2！）' : '[call_1]（漏了 call_2！）', afterTone: 'is-err', why: 'ID 悬空未闭合' }
+      ]},
+      resent: '', msgs: [m0, aTwo, onlyOne]
+    },
+    {
+      active: 'llm', dir: 'left', tone: 'is-err',
+      flow: 'API 返回 400 Bad Request！',
+      caption: '无论是 Anthropic 还是 OpenAI / DeepSeek，只要有一个调用 ID 悬空没回传结果，请求就会立刻被 400 拒绝。',
+      dispatch: { hint: '协议校验失败：ID 未 100% 配对 ❌', misses: ['read_file'] },
+      diff: { title: '🔍 报错根因：网关点名缺失 ID', rows: [
+        { key: 'HTTP 状态', before: '200 OK', beforePlain: true, after: isA ? '400（missing: tu_2）' : '400（missing: call_2）', afterTone: 'is-err', why: '未进入模型推理就直接驳回' }
+      ]},
+      resent: '📤 请求被网关直接驳回（未进入模型推理）',
+      msgs: [m0, aTwo, onlyOne, apiErr]
+    }
+  ];
+}
+
+function stopPlay() {
+  if (STATE.timer) { clearInterval(STATE.timer); STATE.timer = null; }
+  document.getElementById('btnPlay').textContent = '▶ 自动播放';
+}
+
+function render() {
+  const steps = getSteps(STATE.scene, STATE.proto);
+  if (STATE.idx >= steps.length) STATE.idx = steps.length - 1;
+  const s = steps[STATE.idx];
+
+  document.getElementById('stepNum').textContent = `${STATE.idx + 1} / ${steps.length}`;
+  document.getElementById('captionText').textContent = s.caption;
+  const cap = document.getElementById('caption');
+  cap.className = 'caption ' + (s.tone || '');
+
+  document.getElementById('btnPrev').disabled = STATE.idx === 0;
+  document.getElementById('btnNext').disabled = STATE.idx === steps.length - 1;
+  document.getElementById('progressBar').style.width = `${((STATE.idx + 1) / steps.length) * 100}%`;
+
+  // Highlight nodes
+  const map = { user: 'on-user', app: 'on-user', llm: 'on-llm', tool: 'on-tool' };
+  ['user', 'app', 'llm', 'tool'].forEach(id => {
+    const el = document.getElementById('node-' + id);
+    el.className = 'node';
+    if (s.active === id) el.classList.add(s.tone === 'is-err' ? 'on-err' : map[id]);
+  });
+
+  // Dispatch Map pills
+  const d = s.dispatch || {};
+  document.getElementById('dispatchHint').textContent = d.hint || '';
+  document.getElementById('pillUnknown').style.display = d.showUnknown ? 'inline-block' : 'none';
+  document.querySelectorAll('#toolPills .tpill').forEach(p => {
+    p.className = 'tpill';
+    const name = p.dataset.tool;
+    if (d.misses && d.misses.includes(name)) p.classList.add('miss');
+    else if (d.warns && d.warns.includes(name)) p.classList.add('warn');
+    else if (d.hits && d.hits.includes(name)) p.classList.add('hit');
+  });
+
+  // Packet animation
+  const orb = document.getElementById('orb');
+  orb.className = 'orb';
+  void orb.offsetWidth;
+  orb.style.background = s.tone === 'is-err' ? 'var(--err)' : (s.active === 'llm' ? 'var(--llm)' : (s.active === 'tool' ? 'var(--tool)' : 'var(--user)'));
+  orb.classList.add(s.dir === 'left' ? 'animate-left' : 'animate-right');
+  document.getElementById('flowLabel').textContent = s.flow;
+
+  // Diff Strip (Before -> After)
+  const diffStrip = document.getElementById('diffStrip');
+  if (s.diff && s.diff.rows && s.diff.rows.length) {
+    diffStrip.style.display = 'block';
+    document.getElementById('diffTitle').textContent = s.diff.title || '🔍 本步关键改动';
+    document.getElementById('diffRows').innerHTML = s.diff.rows.map(r => `
+      <div class="diff-row">
+        <span class="diff-key">${escapeHtml(r.key)}</span>
+        <span class="diff-before ${r.beforePlain ? 'plain' : ''}">${escapeHtml(r.before)}</span>
+        <span class="diff-arrow">→</span>
+        <span class="diff-after ${r.afterTone || ''}">${escapeHtml(r.after)}</span>
+        ${r.why ? `<span class="diff-why">（${escapeHtml(r.why)}）</span>` : ''}
+      </div>
+    `).join('');
+  } else {
+    diffStrip.style.display = 'none';
+  }
+
+  // Resent Banner
+  const banner = document.getElementById('resentBanner');
+  if (s.resent) {
+    banner.style.display = 'block';
+    banner.textContent = s.resent;
+  } else {
+    banner.style.display = 'none';
+  }
+
+  // Live messages[]
+  document.getElementById('msgCount').textContent = s.msgs.length;
+  document.getElementById('roleChain').innerHTML = s.msgs.map((m, i) => {
+    const cls = m.isErr ? 'err' : m.role;
+    const sep = i < s.msgs.length - 1 ? '<span style="color:#94a3b8;">→</span>' : '';
+    return `<span class="chip ${cls}">${escapeHtml(m.role)}</span>${sep}`;
+  }).join('');
+
+  document.getElementById('msgStack').innerHTML = s.msgs.map((m, i) => {
+    const cls = ['msg-card'];
+    if (m.isNew) cls.push('is-new');
+    if (m.isErr) cls.push('is-err');
+    return `
+      <div class="${cls.join(' ')}">
+        <div class="msg-card-head ${m.headCls}">
+          <span>[${i}] ${escapeHtml(m.label)}</span>
+          <span class="badge-mini">${escapeHtml(m.tag)}</span>
+        </div>
+        <div class="msg-body">${renderJsonLines(m.body, m.hls)}</div>
+      </div>
+    `;
+  }).join('');
+}
+
+// Scene & Protocol switches
+document.querySelectorAll('[data-scene]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    stopPlay();
+    document.querySelectorAll('[data-scene]').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    STATE.scene = btn.dataset.scene;
+    STATE.idx = 0;
+    render();
+  });
+});
+
+document.querySelectorAll('[data-proto]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('[data-proto]').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    STATE.proto = btn.dataset.proto;
+    render();
+  });
+});
+
+// Playback
+document.getElementById('btnPrev').addEventListener('click', () => {
+  stopPlay();
+  if (STATE.idx > 0) { STATE.idx--; render(); }
+});
+document.getElementById('btnNext').addEventListener('click', () => {
+  stopPlay();
+  if (STATE.idx < getSteps(STATE.scene, STATE.proto).length - 1) { STATE.idx++; render(); }
+});
+document.getElementById('btnReset').addEventListener('click', () => {
+  stopPlay();
+  STATE.idx = 0;
+  render();
+});
+document.getElementById('btnPlay').addEventListener('click', () => {
+  if (STATE.timer) { stopPlay(); return; }
+  const max = getSteps(STATE.scene, STATE.proto).length - 1;
+  if (STATE.idx >= max) STATE.idx = 0;
+  render();
+  document.getElementById('btnPlay').textContent = '⏸ 暂停';
+  STATE.timer = setInterval(() => {
+    if (STATE.idx < getSteps(STATE.scene, STATE.proto).length - 1) {
+      STATE.idx++;
+      render();
+    } else {
+      stopPlay();
+    }
+  }, 1900);
+});
+
+// Quiz
+document.querySelectorAll('.q-card').forEach(card => {
+  const fb = card.querySelector('.q-fb');
+  card.querySelectorAll('button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      card.querySelectorAll('button').forEach(b => b.classList.remove('correct', 'wrong'));
+      if (btn.dataset.ok === 'true') {
+        btn.classList.add('correct');
+        fb.textContent = '✅ 回答正确！';
+        fb.style.color = '#059669';
+      } else {
+        btn.classList.add('wrong');
+        fb.textContent = '❌ 再切换上面的场景/协议播放一遍试试！';
+        fb.style.color = '#e11d48';
+      }
+    });
+  });
+});
+
+// Doc tabs
+document.querySelectorAll('[data-doctab]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('[data-doctab]').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    const isRaw = btn.dataset.doctab === 'rawmd';
+    document.getElementById('tabSummary').style.display = isRaw ? 'none' : 'block';
+    document.getElementById('tabRawMd').style.display = isRaw ? 'block' : 'none';
+  });
+});
+
+render();
+
+if (location.search.includes('embed=1')) {
+  const s = document.createElement('style');
+  s.textContent = `
+    body { background: #ffffff !important; }
+    .container { max-width: 1200px !important; padding: 16px 20px 28px !important; }
+    .container > header { display: none !important; }
+  `;
+  document.head.appendChild(s);
+}
+</script>
+</body>
+</html>
