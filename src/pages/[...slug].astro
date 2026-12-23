@@ -34,34 +34,6 @@ const tocHeadings = headings.filter((h) => h.depth >= 2 && h.depth <= 3);
     class="fixed top-0 left-0 z-50 h-[2px] w-0 bg-[var(--accent)] transition-[width] duration-75"
   ></div>
 
-  {
-    post.data.demoUrl && (
-      <section class="mx-auto mb-10 max-w-5xl overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] shadow-lg">
-        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--bg-subtle)] px-4 py-2.5 text-xs">
-          <div class="flex items-center gap-2 font-medium text-[var(--ink)]">
-            <span class="inline-block h-2 w-2 rounded-full bg-emerald-400"></span>
-            <span>{post.data.demoTitle ?? `交互式演示：${post.data.title}`}</span>
-          </div>
-          <a
-            href={post.data.demoUrl}
-            target="_blank"
-            rel="noreferrer"
-            class="font-mono-tabular text-[11px] text-[var(--accent)] hover:underline"
-          >
-            全屏独立打开 ↗
-          </a>
-        </div>
-        <iframe
-          id="interactive-demo-frame"
-          src={post.data.demoUrl}
-          title={post.data.demoTitle ?? post.data.title}
-          class="block w-full border-0 bg-[#f6f8fc]"
-          style="height: 820px;"
-        ></iframe>
-      </section>
-    )
-  }
-
   <div class="mx-auto max-w-5xl lg:grid lg:grid-cols-[minmax(0,1fr)_220px] lg:gap-12">
     <!-- Main Reading Column -->
     <article class="min-w-0 max-w-[720px]">
@@ -209,6 +181,34 @@ const tocHeadings = headings.filter((h) => h.depth >= 2 && h.depth <= 3);
       )
     }
   </div>
+
+  {
+    post.data.demoUrl && (
+      <section class="mx-auto mt-12 max-w-5xl overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] shadow-lg">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--bg-subtle)] px-4 py-2.5 text-xs">
+          <div class="flex items-center gap-2 font-medium text-[var(--ink)]">
+            <span class="inline-block h-2 w-2 rounded-full bg-emerald-400"></span>
+            <span>{post.data.demoTitle ?? `交互式演示：${post.data.title}`}</span>
+          </div>
+          <a
+            href={post.data.demoUrl}
+            target="_blank"
+            rel="noreferrer"
+            class="font-mono-tabular text-[11px] text-[var(--accent)] hover:underline"
+          >
+            全屏独立打开 ↗
+          </a>
+        </div>
+        <iframe
+          id="interactive-demo-frame"
+          src={post.data.demoUrl}
+          title={post.data.demoTitle ?? post.data.title}
+          class="block w-full border-0 bg-[#f6f8fc]"
+          style="height: 820px;"
+        ></iframe>
+      </section>
+    )
+  }
 
   <script>
     function initPostEnhancements() {
