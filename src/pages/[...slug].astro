@@ -34,9 +34,9 @@ const tocHeadings = headings.filter((h) => h.depth >= 2 && h.depth <= 3);
     class="fixed top-0 left-0 z-50 h-[2px] w-0 bg-[var(--accent)] transition-[width] duration-75"
   ></div>
 
-  <div class="mx-auto max-w-5xl lg:grid lg:grid-cols-[minmax(0,1fr)_220px] lg:gap-12">
+  <div class="mx-auto max-w-7xl lg:grid lg:grid-cols-[minmax(0,1fr)_240px] lg:gap-14">
     <!-- Main Reading Column -->
-    <article class="min-w-0 max-w-[720px]">
+    <article class="min-w-0 max-w-[880px]">
       <header class="border-b border-[var(--border)] pb-7">
         <div class="flex flex-wrap items-center gap-2 text-xs text-[var(--ink-muted)]">
           <a href={withBase('/')} class="hover:text-[var(--accent)]">文章</a>
@@ -104,55 +104,6 @@ const tocHeadings = headings.filter((h) => h.depth >= 2 && h.depth <= 3);
       <div class="prose-editorial mt-8">
         <Content />
       </div>
-
-      <!-- Prev / Next Navigation -->
-      <nav
-        aria-label="上下篇文章"
-        class="mt-14 grid gap-4 border-t border-[var(--border)] pt-8 sm:grid-cols-2"
-      >
-        {
-          prevPost ? (
-            <a
-              href={getPostUrl(prevPost)}
-              class="spotlight-card group rounded-xl p-4"
-            >
-              <div class="font-mono-tabular text-[11px] text-[var(--ink-muted)]">← 上一篇</div>
-              <div class="mt-1 truncate text-sm font-medium text-[var(--ink)] group-hover:text-[var(--accent)]">
-                {prevPost.data.title}
-              </div>
-            </a>
-          ) : (
-            <div />
-          )
-        }
-        {
-          nextPost && (
-            <a
-              href={getPostUrl(nextPost)}
-              class="spotlight-card group rounded-xl p-4 text-right"
-            >
-              <div class="font-mono-tabular text-[11px] text-[var(--ink-muted)]">下一篇 →</div>
-              <div class="mt-1 truncate text-sm font-medium text-[var(--ink)] group-hover:text-[var(--accent)]">
-                {nextPost.data.title}
-              </div>
-            </a>
-          )
-        }
-      </nav>
-
-      {
-        SITE.comments.enabled && SITE.comments.repoId && SITE.comments.categoryId && (
-          <section class="mt-12 border-t border-[var(--border)] pt-10" aria-label="评论区">
-            <div
-              class="giscus"
-              data-repo={SITE.comments.repo}
-              data-repo-id={SITE.comments.repoId}
-              data-category={SITE.comments.category}
-              data-category-id={SITE.comments.categoryId}
-            />
-          </section>
-        )
-      }
     </article>
 
     <!-- Desktop Sticky TOC -->
@@ -184,31 +135,68 @@ const tocHeadings = headings.filter((h) => h.depth >= 2 && h.depth <= 3);
 
   {
     post.data.demoUrl && (
-      <section class="mx-auto mt-12 max-w-5xl overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] shadow-lg">
-        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--bg-subtle)] px-4 py-2.5 text-xs">
-          <div class="flex items-center gap-2 font-medium text-[var(--ink)]">
-            <span class="inline-block h-2 w-2 rounded-full bg-emerald-400"></span>
-            <span>{post.data.demoTitle ?? `交互式演示：${post.data.title}`}</span>
-          </div>
-          <a
-            href={post.data.demoUrl}
-            target="_blank"
-            rel="noreferrer"
-            class="font-mono-tabular text-[11px] text-[var(--accent)] hover:underline"
-          >
-            全屏独立打开 ↗
-          </a>
-        </div>
+      <section class="mx-auto mt-6 max-w-7xl overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--bg)] shadow-xs">
         <iframe
           id="interactive-demo-frame"
           src={post.data.demoUrl}
           title={post.data.demoTitle ?? post.data.title}
-          class="block w-full border-0 bg-[#f6f8fc]"
+          class="block w-full border-0 bg-transparent"
           style="height: 820px;"
         ></iframe>
       </section>
     )
   }
+
+  <div class="mx-auto max-w-7xl">
+    <!-- Prev / Next Navigation -->
+    <nav
+      aria-label="上下篇文章"
+      class="mt-14 grid gap-4 border-t border-[var(--border)] pt-8 sm:grid-cols-2"
+    >
+      {
+        prevPost ? (
+          <a
+            href={getPostUrl(prevPost)}
+            class="spotlight-card group rounded-xl p-4"
+          >
+            <div class="font-mono-tabular text-[11px] text-[var(--ink-muted)]">← 上一篇</div>
+            <div class="mt-1 truncate text-sm font-medium text-[var(--ink)] group-hover:text-[var(--accent)]">
+              {prevPost.data.title}
+            </div>
+          </a>
+        ) : (
+          <div />
+        )
+      }
+      {
+        nextPost && (
+          <a
+            href={getPostUrl(nextPost)}
+            class="spotlight-card group rounded-xl p-4 text-right"
+          >
+            <div class="font-mono-tabular text-[11px] text-[var(--ink-muted)]">下一篇 →</div>
+            <div class="mt-1 truncate text-sm font-medium text-[var(--ink)] group-hover:text-[var(--accent)]">
+              {nextPost.data.title}
+            </div>
+          </a>
+        )
+      }
+    </nav>
+
+    {
+      SITE.comments.enabled && SITE.comments.repoId && SITE.comments.categoryId && (
+        <section class="mt-12 border-t border-[var(--border)] pt-10" aria-label="评论区">
+          <div
+            class="giscus"
+            data-repo={SITE.comments.repo}
+            data-repo-id={SITE.comments.repoId}
+            data-category={SITE.comments.category}
+            data-category-id={SITE.comments.categoryId}
+          />
+        </section>
+      )
+    }
+  </div>
 
   <script>
     function initPostEnhancements() {

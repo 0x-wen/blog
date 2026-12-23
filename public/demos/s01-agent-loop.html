@@ -1273,6 +1273,16 @@ document.querySelectorAll('[data-doctab]').forEach(btn => {
 });
 
 render();
+
+if (location.search.includes('embed=1')) {
+  const s = document.createElement('style');
+  s.textContent = `
+    body { background: #ffffff !important; }
+    .container { max-width: 1200px !important; padding: 16px 20px 28px !important; }
+    .container > header { display: none !important; }
+  `;
+  document.head.appendChild(s);
+}
 </script>
 </body>
 </html>
