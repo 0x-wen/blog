@@ -7,6 +7,8 @@ categories:
   - AI
 tags: []
 permalink: 2026/12/23/ai/s01-agent-loop
+demoUrl: /blog/demos/s01-agent-loop.html
+demoTitle: ⚡ 交互演示：Agent Loop 每轮 messages 演变（可直接点击单步推进）
 draft: false
 ---
 
@@ -14,24 +16,7 @@ draft: false
 
 ---
 
-## 一、 交互式数据流动画（可点击单步演示）
-
-<div style="margin: 1.5rem 0; border-radius: 12px; border: 1px solid var(--border); overflow: hidden; background: var(--bg-elevated);">
-  <div style="display: flex; align-items: center; justify-content: space-between; padding: 0.6rem 1rem; border-bottom: 1px solid var(--border); background: var(--bg-subtle); font-size: 12px;">
-    <span style="color: var(--ink-secondary); font-weight: 600;">⚡ 交互演示：Agent Loop 每轮 messages 演变</span>
-    <a href="/blog/demos/s01-agent-loop.html" target="_blank" rel="noreferrer" style="color: var(--accent); text-decoration: none; font-weight: 500;">新窗口全屏打开 ↗</a>
-  </div>
-  <iframe
-    src="/blog/demos/s01-agent-loop.html"
-    title="s01 Agent Loop 数据流动画与完整教程"
-    loading="lazy"
-    style="width: 100%; height: 760px; border: 0; display: block; background: #f6f8fc;"
-  ></iframe>
-</div>
-
----
-
-## 二、 核心内核拆解（4 个必须吃透的工程细节）
+## 一、 核心内核拆解（4 个必须吃透的工程细节）
 
 1. **`messages` 才是唯一状态机**：LLM 本身是无状态的，每一轮都要把完整的 `user → assistant(tool_use) → user(tool_result) → assistant` 历史传给模型。
 2. **`tool_use_id` 必须严格配对**：模型在 `assistant` 消息里发出的每个 `tool_use.id`，在紧随其后的 `user` 消息的 `tool_result` 里必须用 `tool_use_id` 一一对应返回，否则真实 API 会直接报 `400 Bad Request`。
@@ -40,7 +25,7 @@ draft: false
 
 ---
 
-## 三、 20 行原生 Python 实战代码（零 API 费用 / 零依赖）
+## 二、 20 行原生 Python 实战代码（零 API 费用 / 零依赖）
 
 本地运行方式：
 

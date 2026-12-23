@@ -14,6 +14,8 @@ const posts = defineCollection({
     legacySource: z.string().optional(),
     draft: z.boolean().default(false),
     cover: z.string().optional(),
+    demoUrl: z.string().optional(),
+    demoTitle: z.string().optional(),
   }),
 });
 

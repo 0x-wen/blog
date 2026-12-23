@@ -31,8 +31,36 @@ const tocHeadings = headings.filter((h) => h.depth >= 2 && h.depth <= 3);
   <div
     id="reading-progress"
     aria-hidden="true"
-    class="fixed top-0 left-0 z-50 h-[2px] w-0 bg-gradient-to-r from-[var(--accent)] to-[var(--accent-secondary)] transition-[width] duration-75"
+    class="fixed top-0 left-0 z-50 h-[2px] w-0 bg-[var(--accent)] transition-[width] duration-75"
   ></div>
+
+  {
+    post.data.demoUrl && (
+      <section class="mx-auto mb-10 max-w-5xl overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] shadow-lg">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--bg-subtle)] px-4 py-2.5 text-xs">
+          <div class="flex items-center gap-2 font-medium text-[var(--ink)]">
+            <span class="inline-block h-2 w-2 rounded-full bg-emerald-400"></span>
+            <span>{post.data.demoTitle ?? `交互式演示：${post.data.title}`}</span>
+          </div>
+          <a
+            href={post.data.demoUrl}
+            target="_blank"
+            rel="noreferrer"
+            class="font-mono-tabular text-[11px] text-[var(--accent)] hover:underline"
+          >
+            全屏独立打开 ↗
+          </a>
+        </div>
+        <iframe
+          id="interactive-demo-frame"
+          src={post.data.demoUrl}
+          title={post.data.demoTitle ?? post.data.title}
+          class="block w-full border-0 bg-[#f6f8fc]"
+          style="height: 820px;"
+        ></iframe>
+      </section>
+    )
+  }
 
   <div class="mx-auto max-w-5xl lg:grid lg:grid-cols-[minmax(0,1fr)_220px] lg:gap-12">
     <!-- Main Reading Column -->
@@ -184,15 +212,47 @@ const tocHeadings = headings.filter((h) => h.depth >= 2 && h.depth <= 3);
 
   <script>
     function initPostEnhancements() {
+      // Auto-size same-origin interactive demo iframe height
+      const demoFrame = document.getElementById('interactive-demo-frame') as HTMLIFrameElement | null;
+      if (demoFrame && !demoFrame.dataset.sized) {
+        demoFrame.dataset.sized = '1';
+        const syncHeight = () => {
+          try {
+            const doc = demoFrame.contentDocument;
+            if (!doc?.body) return;
+            const h = Math.max(doc.documentElement.scrollHeight, doc.body.scrollHeight);
+            if (h > 200) demoFrame.style.height = `${h + 16}px`;
+          } catch {
+            // Fallback to default height
+          }
+        };
+        demoFrame.addEventListener('load', () => {
+          syncHeight();
+          try {
+            const doc = demoFrame.contentDocument;
+            if (doc?.body) {
+              const ro = new ResizeObserver(syncHeight);
+              ro.observe(doc.body);
+            }
+          } catch {
+            // Ignore
+          }
+        });
+        syncHeight();
+      }
+
       // Reading progress bar
       const progressBar = document.getElementById('reading-progress');
       if (progressBar) {
+        const prevScroll = (window as any).__readingProgressHandler;
+        if (prevScroll) window.removeEventListener('scroll', prevScroll);
         const updateProgress = () => {
           const doc = document.documentElement;
           const scrollable = doc.scrollHeight - doc.clientHeight;
           const pct = scrollable > 0 ? Math.min(100, (window.scrollY / scrollable) * 100) : 0;
           progressBar.style.width = `${pct}%`;
         };
+        (window as any).__readingProgressHandler = updateProgress;
         updateProgress();
         window.addEventListener('scroll', updateProgress, { passive: true });
       }
@@ -220,12 +280,12 @@ const tocHeadings = headings.filter((h) => h.depth >= 2 && h.depth <= 3);
         header.className = 'code-header';
         header.innerHTML = `
           <div class="flex items-center gap-3">
-            <span class="code-dots">
-              <i style="background:#ef4444"></i>
-              <i style="background:#f59e0b"></i>
-              <i style="background:#10b981"></i>
+            <span class="code-dots" aria-hidden="true">
+              <i></i>
+              <i></i>
+              <i></i>
             </span>
-            <span class="text-[var(--accent)] font-medium">${lang}</span>
+            <span class="font-medium text-[var(--ink-secondary)]">${lang}</span>
           </div>`;
 
         const btn = document.createElement('button');
@@ -244,7 +304,7 @@ const tocHeadings = headings.filter((h) => h.depth >= 2 && h.depth <= 3);
         wrapper.appendChild(pre);
       });
 
-      // Mermaid diagrams with vibrant, refined palette
+      // Mermaid diagrams with unified slate + teal high-contrast palette
       const mermaidEls = document.querySelectorAll<HTMLElement>('.mermaid');
       if (mermaidEls.length > 0) {
         const sources = Array.from(mermaidEls).map((el) => el.textContent || '');
@@ -254,36 +314,58 @@ const tocHeadings = headings.filter((h) => h.depth >= 2 && h.depth <= 3);
           mermaid.initialize({
             startOnLoad: false,
             theme: 'base',
+            flowchart: {
+              htmlLabels: true,
+              nodeSpacing: 44,
+              rankSpacing: 48,
+              padding: 16,
+              wrappingWidth: 220,
+              curve: 'basis',
+            },
             themeVariables: isDark
               ? {
                   darkMode: true,
-                  background: '#0e1017',
-                  primaryColor: '#172554',
-                  primaryTextColor: '#e0f2fe',
-                  primaryBorderColor: '#3b82f6',
-                  lineColor: '#38bdf8',
-                  secondaryColor: '#064e3b',
-                  secondaryBorderColor: '#10b981',
-                  tertiaryColor: '#1e1b4b',
-                  tertiaryBorderColor: '#8b5cf6',
-                  clusterBkg: '#111827',
+                  fontFamily:
+                    'Inter, -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif',
+                  fontSize: '14px',
+                  background: '#121820',
+                  primaryColor: '#163038',
+                  primaryTextColor: '#e6f4f6',
+                  primaryBorderColor: '#38b2be',
+                  lineColor: '#5faab3',
+                  secondaryColor: '#1d2733',
+                  secondaryTextColor: '#e8edf2',
+                  secondaryBorderColor: '#4c5c6e',
+                  tertiaryColor: '#16202a',
+                  tertiaryTextColor: '#dce5ee',
+                  tertiaryBorderColor: '#3b4a59',
+                  clusterBkg: '#0f141b',
                   clusterBorder: '#334155',
-                  edgeLabelBackground: '#0e1017',
+                  edgeLabelBackground: '#121820',
+                  textColor: '#e6f4f6',
+                  titleColor: '#eef2f6',
                 }
               : {
                   darkMode: false,
+                  fontFamily:
+                    'Inter, -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif',
+                  fontSize: '14px',
                   background: '#ffffff',
-                  primaryColor: '#dbeafe',
-                  primaryTextColor: '#1e3a8a',
-                  primaryBorderColor: '#3b82f6',
-                  lineColor: '#0284c7',
-                  secondaryColor: '#d1fae5',
-                  secondaryBorderColor: '#10b981',
-                  tertiaryColor: '#ede9fe',
-                  tertiaryBorderColor: '#8b5cf6',
-                  clusterBkg: '#f8fafc',
-                  clusterBorder: '#cbd5e1',
+                  primaryColor: '#e8f7f9',
+                  primaryTextColor: '#0c434a',
+                  primaryBorderColor: '#0d8491',
+                  lineColor: '#527a84',
+                  secondaryColor: '#f4f7f9',
+                  secondaryTextColor: '#1e293b',
+                  secondaryBorderColor: '#cbd5e1',
+                  tertiaryColor: '#fbfdfe',
+                  tertiaryTextColor: '#0f172a',
+                  tertiaryBorderColor: '#dce4ea',
+                  clusterBkg: '#fbfdfe',
+                  clusterBorder: '#dce4ea',
                   edgeLabelBackground: '#ffffff',
+                  textColor: '#0f172a',
+                  titleColor: '#0f172a',
                 },
           });
           mermaidEls.forEach((el, idx) => {
@@ -292,6 +374,9 @@ const tocHeadings = headings.filter((h) => h.depth >= 2 && h.depth <= 3);
           });
           await mermaid.run({ nodes: Array.from(mermaidEls) });
         };
+        const prevMermaidTheme = (window as any).__mermaidThemeHandler;
+        if (prevMermaidTheme) window.removeEventListener('theme-change', prevMermaidTheme);
+        (window as any).__mermaidThemeHandler = renderMermaid;
         renderMermaid();
         window.addEventListener('theme-change', renderMermaid);
       }
