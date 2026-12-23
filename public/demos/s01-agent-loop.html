@@ -1,0 +1,1278 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>s01｜Agent Loop 数据流动画与完整教程</title>
+<style>
+  :root {
+    --bg: #f6f8fc;
+    --card: #ffffff;
+    --border: #dfe5f1;
+    --text: #1b2437;
+    --muted: #64748b;
+    --user: #0284c7;
+    --user-bg: #e0f2fe;
+    --llm: #7c3aed;
+    --llm-bg: #ede9fe;
+    --tool: #059669;
+    --tool-bg: #d1fae5;
+    --err: #e11d48;
+    --err-bg: #ffe4e6;
+    --warn: #b45309;
+    --warn-bg: #fef3c7;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    line-height: 1.65;
+  }
+
+  .container {
+    max-width: 980px;
+    margin: 0 auto;
+    padding: 28px 18px 64px;
+  }
+
+  header {
+    margin-bottom: 18px;
+  }
+  .tag {
+    display: inline-block;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--user);
+    background: var(--user-bg);
+    padding: 3px 10px;
+    border-radius: 999px;
+    margin-bottom: 8px;
+  }
+  h1 {
+    margin: 0 0 6px;
+    font-size: 26px;
+    letter-spacing: -0.02em;
+  }
+  .lead {
+    margin: 0;
+    color: var(--muted);
+    font-size: 14.5px;
+  }
+
+  /* Controls */
+  .bar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 10px 12px;
+    margin-bottom: 14px;
+  }
+  .group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+  }
+  button {
+    font-family: inherit;
+    font-size: 13px;
+    color: var(--text);
+    background: #f8fafc;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 6px 12px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  button:hover:not(:disabled) { border-color: var(--user); background: #f0f9ff; }
+  button:disabled { opacity: 0.4; cursor: not-allowed; }
+  button.active {
+    background: #1e293b;
+    border-color: #1e293b;
+    color: #fff;
+    font-weight: 600;
+  }
+  button.primary {
+    background: var(--user);
+    border-color: var(--user);
+    color: #fff;
+    font-weight: 600;
+  }
+  button.primary:hover:not(:disabled) { background: #0369a1; }
+
+  /* Panel */
+  .panel {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 20px;
+    margin-bottom: 18px;
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+  }
+
+  /* Step Caption */
+  .caption {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    padding: 12px 14px;
+    border-radius: 10px;
+    background: #f1f5f9;
+    border-left: 4px solid var(--user);
+    margin-bottom: 18px;
+    font-size: 14.5px;
+  }
+  .caption.is-err { background: var(--err-bg); border-left-color: var(--err); }
+  .caption.is-ok { background: var(--tool-bg); border-left-color: var(--tool); }
+  .caption.is-warn { background: var(--warn-bg); border-left-color: var(--warn); }
+  .step-num {
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 700;
+    background: #fff;
+    border: 1px solid var(--border);
+    padding: 2px 8px;
+    border-radius: 6px;
+    white-space: nowrap;
+    margin-top: 2px;
+  }
+
+  /* Visual Flow Stage */
+  .stage {
+    position: relative;
+    padding: 18px 10px 14px;
+    background: #fafcff;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    margin-bottom: 16px;
+  }
+  .nodes {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    position: relative;
+    z-index: 2;
+  }
+  @media (max-width: 720px) {
+    .nodes { grid-template-columns: repeat(2, 1fr); }
+  }
+  .node {
+    background: #fff;
+    border: 2px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 8px;
+    text-align: center;
+    transition: all 0.25s ease;
+  }
+  .node .emoji { font-size: 24px; }
+  .node .title { font-weight: 700; font-size: 14px; margin-top: 4px; }
+  .node .sub { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+  .node.on-user { border-color: var(--user); background: var(--user-bg); transform: translateY(-3px); }
+  .node.on-llm { border-color: var(--llm); background: var(--llm-bg); transform: translateY(-3px); }
+  .node.on-tool { border-color: var(--tool); background: var(--tool-bg); transform: translateY(-3px); }
+  .node.on-err { border-color: var(--err); background: var(--err-bg); transform: translateY(-3px); }
+
+  /* Moving Packet Track */
+  .track {
+    margin-top: 14px;
+    height: 44px;
+    border-radius: 999px;
+    background: #eef2f9;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    padding: 0 14px;
+  }
+  .orb {
+    position: absolute;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--user);
+    box-shadow: 0 0 12px var(--user);
+    left: 10%;
+    opacity: 0;
+  }
+  .orb.animate-right {
+    animation: flyRight 0.9s ease-in-out;
+  }
+  .orb.animate-left {
+    animation: flyLeft 0.9s ease-in-out;
+  }
+  .flow-label {
+    font-family: var(--mono);
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--text);
+    z-index: 2;
+    text-align: center;
+  }
+  @keyframes flyRight {
+    0% { left: 8%; opacity: 0; }
+    20% { opacity: 1; }
+    80% { opacity: 1; }
+    100% { left: 90%; opacity: 0; }
+  }
+  @keyframes flyLeft {
+    0% { left: 90%; opacity: 0; }
+    20% { opacity: 1; }
+    80% { opacity: 1; }
+    100% { left: 8%; opacity: 0; }
+  }
+
+  /* Controls Footer inside Panel */
+  .playbar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 18px;
+  }
+  .progress {
+    flex: 1;
+    min-width: 120px;
+    height: 7px;
+    background: #e2e8f0;
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .progress > div {
+    height: 100%;
+    background: var(--user);
+    width: 0%;
+    transition: width 0.25s ease;
+  }
+
+  /* Live messages[] Data Structure Viewer — ALWAYS VISIBLE BELOW STAGE */
+  .data-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .data-head h2 {
+    margin: 0;
+    font-size: 16px;
+  }
+  .role-chain {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px;
+    font-family: var(--mono);
+    font-size: 12px;
+  }
+  .chip {
+    padding: 2px 8px;
+    border-radius: 6px;
+    font-weight: 700;
+  }
+  .chip.user { background: var(--user-bg); color: var(--user); }
+  .chip.assistant { background: var(--llm-bg); color: var(--llm); }
+  .chip.tool { background: var(--tool-bg); color: var(--tool); }
+  .chip.err { background: var(--err-bg); color: var(--err); }
+
+  .msg-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .msg-card {
+    border: 1.5px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    background: #fcfdff;
+    animation: fadeIn 0.25s ease;
+  }
+  .msg-card.is-new {
+    border-color: var(--user);
+    box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.14);
+  }
+  .msg-card.is-err {
+    border-color: var(--err);
+    box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.12);
+  }
+  .msg-card-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 12px;
+    font-size: 12.5px;
+    font-weight: 600;
+  }
+  .msg-card-head.user { background: var(--user-bg); color: #075985; }
+  .msg-card-head.assistant { background: var(--llm-bg); color: #5b21b6; }
+  .msg-card-head.tool { background: var(--tool-bg); color: #065f46; }
+  .msg-card-head.err { background: var(--err-bg); color: #9f1239; }
+  .badge-mini {
+    font-family: var(--mono);
+    font-size: 11px;
+    background: rgba(255, 255, 255, 0.85);
+    padding: 1px 7px;
+    border-radius: 999px;
+    border: 1px solid rgba(15, 23, 42, 0.12);
+  }
+  .msg-body {
+    margin: 0;
+    padding: 10px 12px;
+    font-family: var(--mono);
+    font-size: 12.5px;
+    line-height: 1.55;
+    color: #0f172a;
+    white-space: pre-wrap;
+    word-break: break-word;
+    background: #fff;
+  }
+  .resent-banner {
+    margin-bottom: 10px;
+    padding: 8px 12px;
+    border-radius: 8px;
+    background: #eff6ff;
+    border: 1px dashed #60a5fa;
+    color: #1e40af;
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Markdown-style Written Lesson Below */
+  .doc {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 26px 28px;
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+  }
+  .doc h2 {
+    margin: 26px 0 10px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--border);
+    font-size: 19px;
+  }
+  .doc h2:first-child { margin-top: 0; }
+  .doc p, .doc li { font-size: 14.5px; color: #334155; }
+  .doc code {
+    font-family: var(--mono);
+    font-size: 13px;
+    background: #f1f5f9;
+    padding: 1px 6px;
+    border-radius: 5px;
+    color: #0f172a;
+  }
+  .doc pre {
+    background: #0f172a;
+    color: #e2e8f0;
+    padding: 14px 16px;
+    border-radius: 10px;
+    overflow-x: auto;
+    font-family: var(--mono);
+    font-size: 12.8px;
+    line-height: 1.6;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 12px 0;
+    font-size: 13.5px;
+  }
+  th, td {
+    border: 1px solid var(--border);
+    padding: 9px 11px;
+    text-align: left;
+    vertical-align: top;
+  }
+  th { background: #f8fafc; font-weight: 700; }
+
+  .callout {
+    border-radius: 10px;
+    padding: 12px 14px;
+    margin: 12px 0;
+    font-size: 14px;
+  }
+  .callout.warn { background: var(--warn-bg); border-left: 4px solid var(--warn); }
+  .callout.ok { background: var(--tool-bg); border-left: 4px solid var(--tool); }
+
+  /* Quick Quiz */
+  .quiz {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-top: 10px;
+  }
+  @media (max-width: 720px) { .quiz { grid-template-columns: 1fr; } }
+  .q-card {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px;
+    background: #f8fafc;
+  }
+  .q-title { font-weight: 700; font-size: 13.5px; margin-bottom: 8px; }
+  .q-card button {
+    width: 100%;
+    text-align: left;
+    margin-bottom: 6px;
+    font-size: 13px;
+  }
+  .q-card button.correct { background: var(--tool-bg); border-color: var(--tool); color: #065f46; font-weight: 600; }
+  .q-card button.wrong { background: var(--err-bg); border-color: var(--err); color: #9f1239; }
+  .q-fb { font-size: 12.5px; margin-top: 4px; color: var(--muted); }
+
+  /* Tabs for Summary vs Original Repo Markdown */
+  .doc-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 16px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  .md-source-meta {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--muted);
+    background: #f1f5f9;
+    padding: 8px 12px;
+    border-radius: 8px;
+    margin-bottom: 14px;
+  }
+  .md-raw blockquote {
+    margin: 12px 0;
+    padding: 10px 14px;
+    border-left: 4px solid var(--user);
+    background: #f0f9ff;
+    color: #0f172a;
+    border-radius: 0 8px 8px 0;
+  }
+  .md-raw h3 {
+    margin: 18px 0 8px;
+    font-size: 16px;
+  }
+  .md-raw hr {
+    border: none;
+    border-top: 1px solid var(--border);
+    margin: 20px 0;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <span class="tag">DOJO 互动课堂 · s01_agent_loop</span>
+    <h1>s01：看懂 Agent Loop 的数据流与每次消息变化</h1>
+    <p class="lead">上半屏用动画一眼看懂「谁发给谁 + messages[] 长什么样」；下半屏是完整文字教程与异常说明。</p>
+  </header>
+
+  <!-- Toolbar -->
+  <div class="bar">
+    <div class="group">
+      <button class="active" data-scene="normal">正常流程（工具搬原文 → LLM 判断）</button>
+      <button data-scene="notfound">文件里没写截止日期</button>
+      <button data-scene="error400">异常：漏掉 assistant（400）</button>
+      <button data-scene="loop">异常：死循环刹车</button>
+    </div>
+    <div class="group">
+      <button class="active" data-proto="anthropic">Anthropic 格式</button>
+      <button data-proto="openai">OpenAI / DeepSeek 格式</button>
+    </div>
+  </div>
+
+  <!-- Main Interactive Panel -->
+  <section class="panel">
+    <div id="caption" class="caption">
+      <span id="stepNum" class="step-num">1 / 6</span>
+      <div id="captionText"></div>
+    </div>
+
+    <!-- Simple 4-Node Flow Stage -->
+    <div class="stage">
+      <div class="nodes">
+        <div id="nHuman" class="node">
+          <div class="emoji">🧑</div>
+          <div class="title">真人用户</div>
+          <div class="sub">提出任务</div>
+        </div>
+        <div id="nLoop" class="node">
+          <div class="emoji">🔁</div>
+          <div class="title">你的程序</div>
+          <div class="sub">维护 messages[]</div>
+        </div>
+        <div id="nLLM" class="node">
+          <div class="emoji">🧠</div>
+          <div class="title">LLM 大脑</div>
+          <div class="sub">无状态·只做决策</div>
+        </div>
+        <div id="nTool" class="node">
+          <div class="emoji">🛠️</div>
+          <div class="title">本地工具</div>
+          <div class="sub">读文件/查库</div>
+        </div>
+      </div>
+
+      <div class="track">
+        <div id="orb" class="orb"></div>
+        <div id="flowLabel" class="flow-label">点击「下一步」查看第 1 步数据流</div>
+      </div>
+    </div>
+
+    <!-- Playback Bar -->
+    <div class="playbar">
+      <div class="group">
+        <button id="btnPrev">← 上一步</button>
+        <button id="btnPlay" class="primary">▶ 自动播放</button>
+        <button id="btnNext">下一步 →</button>
+        <button id="btnReset">↺ 重置</button>
+      </div>
+      <div class="progress"><div id="progFill"></div></div>
+    </div>
+
+    <!-- LIVE messages[] — Always visible directly underneath -->
+    <div class="data-head">
+      <h2>📦 实时 <code>messages[]</code> 数据结构（<span id="msgCount">1</span> 条）</h2>
+      <div id="roleChain" class="role-chain"></div>
+    </div>
+    <div id="resentBanner" class="resent-banner" style="display:none;"></div>
+    <div id="msgStack" class="msg-stack"></div>
+  </section>
+
+  <!-- Full Written Lesson (Markdown-style) -->
+  <article class="doc">
+    <div class="doc-tabs">
+      <button class="active" data-doctab="summary">📚 精炼图文总结（含谁来判断）</button>
+      <button data-doctab="rawmd">📄 原仓库文档：s01_agent_loop/README.zh.md</button>
+    </div>
+
+    <div id="tabSummary">
+    <h2>零、先破除最大误解：读完文件，到底是谁在找“截止日期”？</h2>
+    <div class="callout warn">
+      <strong>🛠️ 本地工具（<code>read_file</code>）是个“笨搬运工”！</strong>它根本不知道你在找“截止日期”，也不会做理解判断。它只干一件事：打开文件，把<strong>整段原文</strong>原封不动读出来，放进 <code>tool_result.content</code> 返回给程序。
+    </div>
+    <div class="callout ok">
+      <strong>🧠 真正判断“有没有截止日期、具体是哪天”的，是第 2 轮收到原文的 LLM！</strong><br>
+      程序把 <code>[原问题 + assistant(tool_use) + tool_result(整段原文)]</code> 全部重传给 LLM → LLM 自己通读原文做“阅读理解” → 找到了就总结日期，没找到就老实回答“文件里未提及截止日期”。
+    </div>
+    <p><em>延伸伏笔：</em>如果一个文件有 <strong>10 万字</strong>怎么办？不能全塞进 <code>tool_result</code> 撑爆上下文——真实项目会用 <code>grep</code> 搜索定位片段、分页读取，或者用 RAG 先检索相关段落再交给 LLM 判断。</p>
+
+    <h2>一、核心原理：为什么 Agent 需要一个循环？</h2>
+    <p>普通聊天时，模型输出一句建议（比如“请运行 <code>ls</code> 查看文件”）就停了，<strong>需要你人肉跑完命令，再把输出复制粘贴回去</strong>。</p>
+    <p>Agent Loop 做的事情很简单：用一段 <code>for / while</code> 循环，把“人肉复制粘贴”自动化——<strong>只要模型还在请求调用工具，程序就替它执行并把结果喂回去；一旦模型只返回普通文字，循环立刻结束。</strong></p>
+
+    <div class="callout ok">
+      <strong>一句话记住本质：</strong>LLM 负责<strong>决策</strong>（要不要调工具、调哪个、最后怎么总结）；你的 Python 程序负责<strong>执行 + 记住聊天记录</strong>。
+    </div>
+
+    <h2>二、人机交互的实际细节（3 方各自干什么？）</h2>
+    <table>
+      <thead>
+        <tr>
+          <th style="width:18%;">角色</th>
+          <th>真实职责</th>
+          <th>能不能直接碰对方？</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>🧑 真人用户</strong></td>
+          <td>只在开头提出需求（如“查 <code>notes.txt</code> 截止日期”），最后看总结结果；涉及危险操作时点“同意/拒绝”。</td>
+          <td>不直接操作 LLM，只跟你的程序对话。</td>
+        </tr>
+        <tr>
+          <td><strong>🔁 你的程序</strong></td>
+          <td>① 保存完整的 <code>messages[]</code> 列表；② 每一轮把<strong>全量</strong>列表发给 LLM；③ 收到工具请求就调本地函数；④ 用 <code>max_turns</code> 防止死循环。</td>
+          <td>唯一能同时连接 LLM 和本地工具的“总调度”。</td>
+        </tr>
+        <tr>
+          <td><strong>🧠 LLM 大脑</strong></td>
+          <td><strong>无状态（金鱼记忆）</strong>：每次只看你这次传来的 <code>messages[]</code>，决定返回“工具调用请求”还是“最终回答”。</td>
+          <td><strong>摸不到你的硬盘、数据库和终端</strong>，只能输出 JSON 指令请求你的程序代劳。</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>三、为什么“工具结果”要换角色？两家格式对比</h2>
+    <p>你刚才最困惑的就是：<strong>为什么刚才是 <code>assistant</code>，下一条工具结果变成了 <code>user</code>？</strong></p>
+    <ul>
+      <li><strong>Anthropic 格式（<code>learn-claude-code</code> 使用）</strong>：API 只允许 <code>user</code> 和 <code>assistant</code> 两种角色严格交替。模型说的话是 <code>assistant</code>；<strong>外部世界喂回来的东西（不管是真人打字，还是工具返回结果）都统一标成 <code>user</code></strong>，靠内容里的 <code>"type": "tool_result"</code> 来区分。</li>
+      <li><strong>OpenAI / DeepSeek 格式</strong>：多了一个专门的角色叫 <code>role: "tool"</code>，语义更直观，但本质完全相同——都是带着同一个 ID 跟上一条 <code>assistant</code> 配对。</li>
+    </ul>
+    <p>你可以点页面最上方的 <strong>「Anthropic 格式 / OpenAI 格式」</strong> 按钮，在同一帧上直接对比两者 JSON 的区别。</p>
+
+    <h2>四、最常见的 3 个异常逻辑（生产必防）</h2>
+    <table>
+      <thead>
+        <tr>
+          <th style="width:24%;">异常场景</th>
+          <th>会发生什么</th>
+          <th>正确写法</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>1. 漏存 <code>assistant</code> 或 ID 对不上</strong></td>
+          <td>LLM 接口直接报 <code>400 Bad Request</code>，因为 <code>tool_result.tool_use_id</code> 在上一条 <code>assistant</code> 里找不到配对。</td>
+          <td>模型回复后<strong>必须原样 append 到 <code>messages[]</code></strong>；以后做上下文压缩也不能拆散这一对。</td>
+        </tr>
+        <tr>
+          <td><strong>2. 工具执行失败直接 <code>raise</code></strong></td>
+          <td>整个 Agent 进程崩溃中断，模型连换个文件名重试的机会都没有。</td>
+          <td>捕获异常并 <code>return "Error: 文件不存在（可用: ...）"</code>，作为结果喂回模型让它自愈。</td>
+        </tr>
+        <tr>
+          <td><strong>3. 裸写 <code>while True:</code> 无上限</strong></td>
+          <td>模型犯蠢反复调失败工具时，每轮还要重传越来越长的历史，账单直接烧穿。</td>
+          <td>改用 <code>for turn in range(1, max_turns + 1):</code>，撞线返回 <code>max_turns</code> 并优雅收尾。</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>五、配套代码（你在 <code>labs/s01_mini_loop.py</code> 已跑通的核心骨架）</h2>
+<pre>def agent_loop(llm, messages, max_turns=5):
+    for turn in range(1, max_turns + 1):
+        # 1. 把全量 messages[] 发给无状态 LLM
+        response_blocks = llm.create(messages)
+
+        # 2. 原样追加 assistant 回复（保留 tool_use.id！）
+        messages.append({"role": "assistant", "content": response_blocks})
+
+        # 3. 没要求调工具 → 说明完成，直接退出
+        tool_calls = [b for b in response_blocks if b.get("type") == "tool_use"]
+        if not tool_calls:
+            return {"stopped": "done", "turns": turn}
+
+        # 4. 本地跑工具，失败 return 错误字符串
+        results = [
+            {
+                "type": "tool_result",
+                "tool_use_id": b["id"],
+                "content": run_tool(b["name"], b["input"]),
+            }
+            for b in tool_calls
+        ]
+
+        # 5. 把工具结果塞回 messages[]，进入下一轮
+        messages.append({"role": "user", "content": results})
+
+    return {"stopped": "max_turns", "turns": max_turns}</pre>
+
+    <h2>六、课后 2 道小自检（点完立刻判分）</h2>
+    <div class="quiz">
+      <div class="q-card">
+        <div class="q-title">1. 第 2 轮调用 LLM 时，传给它的是几条消息？</div>
+        <button data-ok="false">只传工具返回的那 1 条结果</button>
+        <button data-ok="true">传全部 3 条：user → assistant → tool_result</button>
+        <button data-ok="false">只传 user 的原始问题 + 工具结果（去掉 assistant）</button>
+        <div class="q-fb"></div>
+      </div>
+      <div class="q-card">
+        <div class="q-title">2. 工具读文件遇到“文件不存在”时，最合理的做法是？</div>
+        <button data-ok="false">直接 raise FileNotFoundError 终止程序</button>
+        <button data-ok="true">return "Error: 文件不存在..." 并附带可用文件名提示</button>
+        <button data-ok="false">默默返回空字符串什么都不说</button>
+        <div class="q-fb"></div>
+      </div>
+    </div>
+
+    <div class="callout warn" style="margin-top:18px;">
+      <strong>下一步：</strong>确认看懂上方动画 + 答对 2 道自检后，回到聊天说 <strong>「开 s02」</strong>，我们继续用同一套「极简动画 + 完整文字 + 20 行作业」推进 <code>s02_tool_use</code>！
+    </div>
+    </div>
+
+    <!-- Embedded Original Repo Markdown -->
+    <div id="tabRawMd" class="md-raw" style="display:none;">
+      <div class="md-source-meta">📄 原文路径：repo/learn-claude-code/s01_agent_loop/README.zh.md（已离线内嵌，无需联网即可对照阅读）</div>
+      <h2>s01: Agent Loop — 一个循环就够了</h2>
+      <p><code>s01</code> → <code>s02</code> → <code>s03</code> → <code>s04</code> → ... → <code>s16</code> → <code>s17</code></p>
+      <blockquote>
+        <em>"One loop &amp; Bash is all you need"</em> — 一个工具 + 一个循环 = 一个 Agent。<br>
+        <strong>Harness 层</strong>: 循环 — 模型与真实世界的第一道连接。
+      </blockquote>
+
+      <h3>问题</h3>
+      <p>你提出了一个问题给大模型：“帮我读取下我的目录下有哪些文件，并且执行XXX.py”。</p>
+      <p>模型能输出一条 bash 命令，但输出完了就停了，它不会自己跑，也不会看到结果后继续推理。</p>
+      <p>你可以手动跑一遍，把输出粘贴回对话框，让它接着干。下一个命令出来，你再跑一遍、再贴回去。</p>
+      <p>每一个来回，你都在做中间层。而把它自动化，就是这一章要做的事。</p>
+
+      <h3>解决方案</h3>
+      <p>一个 <code>while True</code> 循环，模型调用工具就继续，不调用就停。循环直接检查响应里的内容块：</p>
+      <table>
+        <thead>
+          <tr><th>信号</th><th>含义</th><th>循环动作</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>包含 <code>tool_use</code> block</td><td>模型要求调用工具</td><td>执行 → 结果喂回去 → 继续</td></tr>
+          <tr><td>不包含 <code>tool_use</code> block</td><td>模型没有调用工具</td><td>退出循环</td></tr>
+        </tbody>
+      </table>
+
+      <h3>工作原理</h3>
+      <p>将这个过程翻译成代码。分步来看：</p>
+      <p><strong>第 1 步</strong>：把用户的问题作为第一条消息。</p>
+<pre>messages = [{"role": "user", "content": query}]</pre>
+      <p><strong>第 2 步</strong>：将消息和工具定义一起发给 LLM。</p>
+<pre>response = client.messages.create(
+    model=MODEL, system=SYSTEM, messages=messages,
+    tools=TOOLS, max_tokens=8000,
+)</pre>
+      <p><strong>第 3 步</strong>：追加模型回答，检查它是否调了工具。没调 → 结束。</p>
+<pre>messages.append({"role": "assistant", "content": response.content})
+tool_calls = [
+    block for block in response.content if block.type == "tool_use"
+]
+if not tool_calls:
+    return</pre>
+      <p>只有实际存在的 <code>tool_use</code> block 才会进入执行阶段，因此不会追加空的工具结果消息。</p>
+      <p><strong>第 4 步</strong>：执行模型要求的工具，收集结果。</p>
+<pre>results = []
+for block in tool_calls:
+    output = run_bash(block.input["command"])
+    results.append({
+        "type": "tool_result",
+        "tool_use_id": block.id,
+        "content": output,
+    })</pre>
+      <p><strong>第 5 步</strong>：把工具结果作为新消息追加，回到第 2 步。</p>
+<pre>messages.append({"role": "user", "content": results})</pre>
+      <p>组装为一个完整函数：</p>
+<pre>def agent_loop(messages):
+    while True:
+        response = client.messages.create(
+            model=MODEL, system=SYSTEM, messages=messages,
+            tools=TOOLS, max_tokens=8000,
+        )
+        messages.append({"role": "assistant", "content": response.content})
+
+        tool_calls = [
+            block for block in response.content if block.type == "tool_use"
+        ]
+        if not tool_calls:
+            return
+
+        results = []
+        for block in tool_calls:
+            output = run_bash(block.input["command"])
+            results.append({
+                "type": "tool_result",
+                "tool_use_id": block.id,
+                "content": output,
+            })
+        messages.append({"role": "user", "content": results})</pre>
+      <p>三十多行，这就是最小可运行的 agent harness 内核。它为模型提供持续行动的最小运行框架：模型负责决策（要不要调工具、调哪个），harness 负责执行（调用工具，把结果作为新消息追加）。后面 16 个章节都在这个循环上叠加机制，循环本身始终不变。</p>
+
+      <h3>试一下</h3>
+      <div class="callout warn"><strong>安全提示</strong>：代码会执行模型生成的 shell 命令。建议在一个临时测试目录中运行，避免影响你的项目文件。s03 会加入权限控制。</div>
+      <p><strong>准备</strong>（首次运行）：</p>
+<pre>pip install -r requirements.txt
+cp .env.example .env
+# 编辑 .env，填入 ANTHROPIC_API_KEY 和 MODEL_ID</pre>
+      <p><strong>运行</strong>：</p>
+<pre>python s01_agent_loop/code.py</pre>
+      <p>试试这些 prompt：</p>
+      <ol>
+        <li><code>Create a file called hello.py that prints "Hello, World!"</code></li>
+        <li><code>List all Python files in this directory</code></li>
+        <li><code>What is the current git branch?</code></li>
+      </ol>
+      <p>观察重点：模型什么时候调用工具（循环继续），什么时候不调用（循环结束）？</p>
+
+      <h3>接下来</h3>
+      <p>现在模型手里只有 bash 一个工具，读文件要 <code>cat</code>，写文件要 <code>echo ... &gt;</code>，找个文件要 <code>find</code>，又丑又容易出错。</p>
+      <p><strong>s02 Tool Use</strong> → 给它 5 个真正的工具，会发生什么？模型会不会一次调用多个工具？几个工具同时跑会不会互相踩？</p>
+    </div>
+  </article>
+</div>
+
+<script>
+const STATE = { scene: 'normal', proto: 'anthropic', idx: 0, timer: null };
+
+function msgUser(text, isNew) {
+  return {
+    role: 'user',
+    headCls: 'user',
+    label: 'user（真人提问）',
+    tag: isNew ? '✨ 新增' : '历史保留',
+    isNew,
+    body: { role: 'user', content: text },
+  };
+}
+
+function msgAssistantTool(proto, text, id, name, input, isNew) {
+  const body = proto === 'anthropic'
+    ? {
+        role: 'assistant',
+        content: [
+          ...(text ? [{ type: 'text', text }] : []),
+          { type: 'tool_use', id, name, input },
+        ],
+      }
+    : {
+        role: 'assistant',
+        content: text || null,
+        tool_calls: [{ id, type: 'function', function: { name, arguments: JSON.stringify(input) } }],
+      };
+  return {
+    role: 'assistant',
+    headCls: 'assistant',
+    label: proto === 'anthropic' ? 'assistant（请求调工具 · 含 tool_use）' : 'assistant（请求调工具 · 含 tool_calls）',
+    tag: `ID: ${id}`,
+    isNew,
+    body,
+  };
+}
+
+function msgToolResult(proto, id, out, isNew, broken) {
+  const isAnthropic = proto === 'anthropic';
+  const body = isAnthropic
+    ? { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content: out }] }
+    : { role: 'tool', tool_call_id: id, content: out };
+  return {
+    role: isAnthropic ? 'user' : 'tool',
+    headCls: broken ? 'err' : (isAnthropic ? 'user' : 'tool'),
+    label: broken
+      ? `❌ 孤儿结果（找不到上一条 ID: ${id}）`
+      : (isAnthropic ? 'user（⚠️ 这里装的是工具结果！）' : 'tool（OpenAI 专用工具结果角色）'),
+    tag: broken ? `💥 悬空 ID: ${id}` : `配对 ID: ${id}`,
+    isNew,
+    isErr: broken,
+    body,
+  };
+}
+
+function msgAssistantFinal(proto, text, isNew) {
+  return {
+    role: 'assistant',
+    headCls: 'assistant',
+    label: 'assistant（最终回答 · 循环结束）',
+    tag: '✨ 无工具调用',
+    isNew,
+    body: proto === 'anthropic'
+      ? { role: 'assistant', content: [{ type: 'text', text }] }
+      : { role: 'assistant', content: text },
+  };
+}
+
+const NOTES_REAL = [
+  '【项目周会纪要】',
+  '负责人：老张',
+  '会议室：3 楼 B 区',
+  '预算说明：差旅按标准报销',
+  '项目截止日期：2027-02-19',
+  '备注：下周评审原型',
+].join('\n');
+
+const NOTES_NO_DATE = [
+  '【项目周会纪要】',
+  '负责人：老张',
+  '会议室：3 楼 B 区',
+  '预算说明：差旅按标准报销',
+  '备注：下周评审原型',
+].join('\n');
+
+function getSteps(scene, proto) {
+  if (scene === 'normal') {
+    return [
+      {
+        caption: '<strong>第 1 步（真人 → 程序）：</strong>你问“帮我查 notes.txt 里的截止日期”，程序把它放进 <code>messages[0]</code>。',
+        mood: '',
+        active: 'nHuman',
+        activeCls: 'on-user',
+        flow: '真人提问 ──▶ 写入 messages[0]',
+        dir: 'right',
+        resent: '',
+        msgs: [msgUser('帮我查 notes.txt 里的截止日期', true)],
+      },
+      {
+        caption: '<strong>第 2 步（程序 → LLM，第 1 轮）：</strong>程序把当前<strong>全量 1 条消息</strong>发给 LLM，等它决策。',
+        mood: '',
+        active: 'nLLM',
+        activeCls: 'on-llm',
+        flow: '程序 ── 发送全量 1 条 messages[] ──▶ LLM',
+        dir: 'right',
+        resent: '🔁 本轮发给 LLM 的数据：就是下面这 1 条（全部打包重传）',
+        msgs: [msgUser('帮我查 notes.txt 里的截止日期', false)],
+      },
+      {
+        caption: '<strong>第 3 步（LLM → 程序）：</strong>LLM 摸不到你的硬盘，所以返回一条 <code>tool_use</code>（ID=<code>toolu_01</code>），请你的程序代劳读文件。<strong>程序原样存进 messages[1]。</strong>',
+        mood: '',
+        active: 'nLoop',
+        activeCls: 'on-llm',
+        flow: 'LLM ── 返回 tool_use (id=toolu_01) ──▶ 写入 messages[1]',
+        dir: 'left',
+        resent: '',
+        msgs: [
+          msgUser('帮我查 notes.txt 里的截止日期', false),
+          msgAssistantTool(proto, '我先读取 notes.txt 查一下截止日期。', 'toolu_01', 'read_file', { filename: 'notes.txt' }, true),
+        ],
+      },
+      {
+        caption: '<strong>第 4 步（🛠️ 工具只是“笨搬运工”！）：</strong><code>read_file</code> <strong>根本不知道你在找“截止日期”</strong>，它只负责把 <code>notes.txt</code> 的<strong>全部 6 行杂乱原文</strong>原封不动读出来，带着 ID=<code>toolu_01</code> 塞进 <code>messages[2]</code>！',
+        mood: 'is-warn',
+        active: 'nTool',
+        activeCls: 'on-tool',
+        flow: '🛠️ 工具只搬运整篇原文（不做任何理解/判断！）──▶ messages[2]',
+        dir: 'left',
+        resent: '',
+        msgs: [
+          msgUser('帮我查 notes.txt 里的截止日期', false),
+          msgAssistantTool(proto, '我先读取 notes.txt 查一下截止日期。', 'toolu_01', 'read_file', { filename: 'notes.txt' }, false),
+          msgToolResult(proto, 'toolu_01', NOTES_REAL, true, false),
+        ],
+      },
+      {
+        caption: '<strong>第 5 步（程序 → LLM，第 2 轮 · 把整篇原文全喂给 LLM！）：</strong>程序把<strong>全部 3 条（含刚才搬回来的 6 行原文）</strong>重传给 LLM。<strong>接下来由 LLM 自己读原文、做阅读理解判断！</strong>',
+        mood: '',
+        active: 'nLLM',
+        activeCls: 'on-llm',
+        flow: '程序 ── 把整篇原文全传给 LLM ──▶ 🧠 LLM 开始阅读理解',
+        dir: 'right',
+        resent: '🔁 关键真相：是这一步把【整篇原文】给了 LLM，由 LLM 在 6 行里自己找到“2027-02-19”！',
+        msgs: [
+          msgUser('帮我查 notes.txt 里的截止日期', false),
+          msgAssistantTool(proto, '我先读取 notes.txt 查一下截止日期。', 'toolu_01', 'read_file', { filename: 'notes.txt' }, false),
+          msgToolResult(proto, 'toolu_01', NOTES_REAL, false, false),
+        ],
+      },
+      {
+        caption: '<strong>第 6 步（结束）：</strong>LLM 读完原文后提取出 <code>2027-02-19</code>，只返回纯文字（无工具调用），程序追加 <code>messages[3]</code> 后退出循环并展示给你。',
+        mood: 'is-ok',
+        active: 'nHuman',
+        activeCls: 'on-tool',
+        flow: '✅ LLM 判断完毕，无工具调用 → 回复真人用户',
+        dir: 'left',
+        resent: '',
+        msgs: [
+          msgUser('帮我查 notes.txt 里的截止日期', false),
+          msgAssistantTool(proto, '我先读取 notes.txt 查一下截止日期。', 'toolu_01', 'read_file', { filename: 'notes.txt' }, false),
+          msgToolResult(proto, 'toolu_01', NOTES_REAL, false, false),
+          msgAssistantFinal(proto, '读完 notes.txt 了，里面第 5 行写着：项目截止日期是 2027-02-19。', true),
+        ],
+      },
+    ];
+  }
+
+  if (scene === 'notfound') {
+    return [
+      {
+        caption: '<strong>第 1 步（🛠️ 工具依然照搬原文）：</strong>这个 <code>notes.txt</code> 里<strong>根本没写截止日期</strong>，但工具还是不报错、不懂判断，原封不动把 5 行原文搬进 <code>messages[2]</code>。',
+        mood: 'is-warn',
+        active: 'nTool',
+        activeCls: 'on-tool',
+        flow: '🛠️ 工具只管搬运原文（它不知道里面有没有日期）──▶ messages[2]',
+        dir: 'left',
+        resent: '',
+        msgs: [
+          msgUser('帮我查 notes.txt 里的截止日期', false),
+          msgAssistantTool(proto, '我先读取 notes.txt。', 'toolu_01', 'read_file', { filename: 'notes.txt' }, false),
+          msgToolResult(proto, 'toolu_01', NOTES_NO_DATE, true, false),
+        ],
+      },
+      {
+        caption: '<strong>第 2 步（把原文全传给 LLM）：</strong>程序把全部 3 条发给 LLM，由 <strong>LLM 逐行检查</strong>后发现里面没有日期信息。',
+        mood: '',
+        active: 'nLLM',
+        activeCls: 'on-llm',
+        flow: '程序 ── 全量 3 条原文 ──▶ 🧠 LLM 逐行阅读判断',
+        dir: 'right',
+        resent: '🔁 判断“有没有截止日期”的责任 100% 在 LLM 这一步，不在 read_file 工具里！',
+        msgs: [
+          msgUser('帮我查 notes.txt 里的截止日期', false),
+          msgAssistantTool(proto, '我先读取 notes.txt。', 'toolu_01', 'read_file', { filename: 'notes.txt' }, false),
+          msgToolResult(proto, 'toolu_01', NOTES_NO_DATE, false, false),
+        ],
+      },
+      {
+        caption: '<strong>第 3 步（LLM 给出判断结果）：</strong>LLM 得出结论“未提及截止日期”（⚠️ 提示：如果模型太弱或指令没写清，这一步就可能发生幻觉乱编日期！）。',
+        mood: 'is-ok',
+        active: 'nHuman',
+        activeCls: 'on-tool',
+        flow: '✅ LLM 判断：文件中未提及截止日期',
+        dir: 'left',
+        resent: '',
+        msgs: [
+          msgUser('帮我查 notes.txt 里的截止日期', false),
+          msgAssistantTool(proto, '我先读取 notes.txt。', 'toolu_01', 'read_file', { filename: 'notes.txt' }, false),
+          msgToolResult(proto, 'toolu_01', NOTES_NO_DATE, false, false),
+          msgAssistantFinal(proto, '已读取 notes.txt 全部 5 行，里面只有负责人、会议室、预算和下周评审备注，没有提及项目截止日期。', true),
+        ],
+      },
+    ];
+  }
+
+  if (scene === 'error400') {
+    return [
+      {
+        caption: '<strong>正常起点：</strong>用户提问，写入 <code>messages[0]</code>。',
+        mood: '',
+        active: 'nHuman',
+        activeCls: 'on-user',
+        flow: '真人提问 ──▶ messages[0]',
+        dir: 'right',
+        resent: '',
+        msgs: [msgUser('帮我查 notes.txt 里的截止日期', true)],
+      },
+      {
+        caption: '<strong>❌ 人为失误：</strong>LLM 明明返回了 <code>tool_use (id=toolu_01)</code>，但代码漏写了 <code>messages.append(assistant)</code>，直接把工具结果塞进来了！',
+        mood: 'is-err',
+        active: 'nLoop',
+        activeCls: 'on-err',
+        flow: '⚠️ 漏存 assistant → toolu_01 变成孤儿 ID',
+        dir: 'left',
+        resent: '',
+        msgs: [
+          msgUser('帮我查 notes.txt 里的截止日期', false),
+          msgToolResult(proto, 'toolu_01', '项目截止日期：2027-02-19', true, true),
+        ],
+      },
+      {
+        caption: '<strong>💥 API 当场报错：</strong>下一轮发给 LLM 时，接口校验发现 <code>toolu_01</code> 在上一条消息里不存在，直接返回 <strong>400 Bad Request</strong>。',
+        mood: 'is-err',
+        active: 'nLLM',
+        activeCls: 'on-err',
+        flow: '💥 400 Bad Request：tool_use_id 找不到配对',
+        dir: 'right',
+        resent: '❌ 这 2 条发给 LLM 会立刻被拒绝！必须保证 assistant 与 tool_result 成对出现。',
+        msgs: [
+          msgUser('帮我查 notes.txt 里的截止日期', false),
+          msgToolResult(proto, 'toolu_01', '项目截止日期：2027-02-19', false, true),
+        ],
+      },
+    ];
+  }
+
+  // loop
+  return [
+    {
+      caption: '<strong>第 1 轮（工具返回错误）：</strong>模型要求读不存在的 <code>missing.txt</code>，工具没崩溃，而是 <code>return "Error: 文件不存在"</code> 喂回。',
+      mood: 'is-warn',
+      active: 'nTool',
+      activeCls: 'on-tool',
+      flow: 'turn 1 / 3：read_file(missing.txt) → Error 字符串',
+      dir: 'left',
+      resent: '',
+      msgs: [
+        msgUser('帮我读 missing.txt', false),
+        msgAssistantTool(proto, '', 'toolu_loop_1', 'read_file', { filename: 'missing.txt' }, false),
+        msgToolResult(proto, 'toolu_loop_1', 'Error: 文件不存在 -> missing.txt', true, false),
+      ],
+    },
+    {
+      caption: '<strong>第 2 轮（模型犯蠢死磕）：</strong>假设这个模型很固执，又调了一遍同样的错误命令。注意 <code>messages[]</code> 正在越滚越长！',
+      mood: 'is-warn',
+      active: 'nLLM',
+      activeCls: 'on-llm',
+      flow: 'turn 2 / 3：模型又要求读 missing.txt...',
+      dir: 'right',
+      resent: '⚠️ 每多循环 1 轮，前面所有报错记录都要重新计费发一遍！',
+      msgs: [
+        msgUser('帮我读 missing.txt', false),
+        msgAssistantTool(proto, '', 'toolu_loop_1', 'read_file', { filename: 'missing.txt' }, false),
+        msgToolResult(proto, 'toolu_loop_1', 'Error: 文件不存在 -> missing.txt', false, false),
+        msgAssistantTool(proto, '', 'toolu_loop_2', 'read_file', { filename: 'missing.txt' }, false),
+        msgToolResult(proto, 'toolu_loop_2', 'Error: 文件不存在 -> missing.txt', true, false),
+      ],
+    },
+    {
+      caption: '<strong>🛑 第 3 轮（撞到 max_turns=3 强制刹车！）：</strong>如果没有上限，<code>while True</code> 会一直烧光你的 API 余额。加上上限后安全返回 <code>stopped="max_turns"</code>。',
+      mood: 'is-err',
+      active: 'nLoop',
+      activeCls: 'on-err',
+      flow: '🛑 达到 max_turns=3 → 安全终止循环',
+      dir: 'left',
+      resent: '',
+      msgs: [
+        msgUser('帮我读 missing.txt', false),
+        msgAssistantTool(proto, '', 'toolu_loop_1', 'read_file', { filename: 'missing.txt' }, false),
+        msgToolResult(proto, 'toolu_loop_1', 'Error: 文件不存在 -> missing.txt', false, false),
+        msgAssistantTool(proto, '', 'toolu_loop_2', 'read_file', { filename: 'missing.txt' }, false),
+        msgToolResult(proto, 'toolu_loop_2', 'Error: 文件不存在 -> missing.txt', false, false),
+        msgAssistantTool(proto, '', 'toolu_loop_3', 'read_file', { filename: 'missing.txt' }, false),
+        msgToolResult(proto, 'toolu_loop_3', 'Error: 文件不存在 -> missing.txt', true, false),
+      ],
+    },
+  ];
+}
+
+function stopPlay() {
+  if (STATE.timer) {
+    clearInterval(STATE.timer);
+    STATE.timer = null;
+    document.getElementById('btnPlay').textContent = '▶ 自动播放';
+  }
+}
+
+function escapeHtml(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+function render() {
+  const steps = getSteps(STATE.scene, STATE.proto);
+  if (STATE.idx >= steps.length) STATE.idx = steps.length - 1;
+  const s = steps[STATE.idx];
+
+  // Caption
+  const cap = document.getElementById('caption');
+  cap.className = 'caption ' + (s.mood || '');
+  document.getElementById('stepNum').textContent = `${STATE.idx + 1} / ${steps.length}`;
+  document.getElementById('captionText').innerHTML = s.caption;
+
+  // Nodes
+  ['nHuman', 'nLoop', 'nLLM', 'nTool'].forEach(id => {
+    document.getElementById(id).className = 'node';
+  });
+  if (s.active) {
+    document.getElementById(s.active).classList.add(s.activeCls);
+  }
+
+  // Animated Orb
+  const orb = document.getElementById('orb');
+  orb.className = 'orb';
+  void orb.offsetWidth;
+  if (s.dir === 'right') orb.className = 'orb animate-right';
+  if (s.dir === 'left') orb.className = 'orb animate-left';
+  document.getElementById('flowLabel').textContent = s.flow;
+
+  // Progress & Buttons
+  document.getElementById('progFill').style.width = `${((STATE.idx + 1) / steps.length) * 100}%`;
+  document.getElementById('btnPrev').disabled = STATE.idx === 0;
+  document.getElementById('btnNext').disabled = STATE.idx === steps.length - 1;
+
+  // Resent Banner
+  const banner = document.getElementById('resentBanner');
+  if (s.resent) {
+    banner.style.display = 'block';
+    banner.textContent = s.resent;
+  } else {
+    banner.style.display = 'none';
+  }
+
+  // Role Chain & Live messages[]
+  document.getElementById('msgCount').textContent = s.msgs.length;
+  document.getElementById('roleChain').innerHTML = s.msgs.map((m, i) => {
+    const cls = m.isErr ? 'err' : m.role;
+    const sep = i < s.msgs.length - 1 ? '<span style="color:#94a3b8;">→</span>' : '';
+    return `<span class="chip ${cls}">${escapeHtml(m.role)}</span>${sep}`;
+  }).join('');
+
+  document.getElementById('msgStack').innerHTML = s.msgs.map((m, i) => {
+    const cls = ['msg-card'];
+    if (m.isNew) cls.push('is-new');
+    if (m.isErr) cls.push('is-err');
+    return `
+      <div class="${cls.join(' ')}">
+        <div class="msg-card-head ${m.headCls}">
+          <span>[${i}] ${escapeHtml(m.label)}</span>
+          <span class="badge-mini">${escapeHtml(m.tag)}</span>
+        </div>
+        <pre class="msg-body">${escapeHtml(JSON.stringify(m.body, null, 2))}</pre>
+      </div>
+    `;
+  }).join('');
+}
+
+// Scene & Protocol switches
+document.querySelectorAll('[data-scene]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    stopPlay();
+    document.querySelectorAll('[data-scene]').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    STATE.scene = btn.dataset.scene;
+    STATE.idx = 0;
+    render();
+  });
+});
+
+document.querySelectorAll('[data-proto]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('[data-proto]').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    STATE.proto = btn.dataset.proto;
+    render();
+  });
+});
+
+// Playback
+document.getElementById('btnPrev').addEventListener('click', () => {
+  stopPlay();
+  if (STATE.idx > 0) { STATE.idx--; render(); }
+});
+document.getElementById('btnNext').addEventListener('click', () => {
+  stopPlay();
+  if (STATE.idx < getSteps(STATE.scene, STATE.proto).length - 1) { STATE.idx++; render(); }
+});
+document.getElementById('btnReset').addEventListener('click', () => {
+  stopPlay();
+  STATE.idx = 0;
+  render();
+});
+document.getElementById('btnPlay').addEventListener('click', () => {
+  if (STATE.timer) { stopPlay(); return; }
+  const max = getSteps(STATE.scene, STATE.proto).length - 1;
+  if (STATE.idx >= max) STATE.idx = 0;
+  render();
+  document.getElementById('btnPlay').textContent = '⏸ 暂停';
+  STATE.timer = setInterval(() => {
+    if (STATE.idx < getSteps(STATE.scene, STATE.proto).length - 1) {
+      STATE.idx++;
+      render();
+    } else {
+      stopPlay();
+    }
+  }, 1900);
+});
+
+// Quiz
+document.querySelectorAll('.q-card').forEach(card => {
+  const fb = card.querySelector('.q-fb');
+  card.querySelectorAll('button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      card.querySelectorAll('button').forEach(b => b.classList.remove('correct', 'wrong'));
+      if (btn.dataset.ok === 'true') {
+        btn.classList.add('correct');
+        fb.textContent = '✅ 回答正确！';
+        fb.style.color = '#059669';
+      } else {
+        btn.classList.add('wrong');
+        fb.textContent = '❌ 再点上面的动画播放一遍看看这一步！';
+        fb.style.color = '#e11d48';
+      }
+    });
+  });
+});
+
+// Doc tabs: Summary vs Original Repo README.zh.md
+document.querySelectorAll('[data-doctab]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('[data-doctab]').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    const isRaw = btn.dataset.doctab === 'rawmd';
+    document.getElementById('tabSummary').style.display = isRaw ? 'none' : 'block';
+    document.getElementById('tabRawMd').style.display = isRaw ? 'block' : 'none';
+  });
+});
+
+render();
+</script>
+</body>
+</html>
